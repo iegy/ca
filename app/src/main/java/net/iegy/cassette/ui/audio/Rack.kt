@@ -145,6 +145,7 @@ fun RackPane(
     var tab by rememberSaveable { mutableStateOf(RackTab.ALBUMS) }
     val mixes by net.iegy.cassette.core.Mixtapes.all.collectAsState()
     var menuTape by remember { mutableStateOf<Tape?>(null) }
+    var openTape by remember { mutableStateOf<Tape?>(null) }
     val favName = stringResource(R.string.favorites)
     var query by rememberSaveable { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
@@ -200,7 +201,7 @@ fun RackPane(
             }
             LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 items(tapes, key = { it.key }) { tape ->
-                    TapeSpine(tape, classic, { if (it.tracks.isNotEmpty()) onInsert(it) }, { menuTape = it }, onDragStart, onDrag, onDragEnd)
+                    TapeSpine(tape, classic, { if (it.tracks.isNotEmpty()) onInsert(it) }, { menuTape = it }, { openTape = it }, onDragStart, onDrag, onDragEnd)
                 }
             }
         }
@@ -212,7 +213,8 @@ fun RackPane(
             )
         }
     }
-    menuTape?.let { t -> TapeMenu(t, onInsert) { menuTape = null } }
+    menuTape?.let { t -> TapeMenu(t, onInsert, onOpen = { openTape = t; menuTape = null }) { menuTape = null } }
+    openTape?.let { t -> TapeContents(t, onInsert) { openTape = null } }
 }
 
 @Composable
@@ -221,6 +223,7 @@ private fun TapeSpine(
     classic: Boolean,
     onInsert: (Tape) -> Unit,
     onMenu: (Tape) -> Unit,
+    onOpen: (Tape) -> Unit,
     onDragStart: (Tape, Offset) -> Unit,
     onDrag: (Offset) -> Unit,
     onDragEnd: () -> Unit,
@@ -242,7 +245,8 @@ private fun TapeSpine(
         // Colour band (the J-card stripe).
         Box(Modifier.width(if (classic) 10.dp else 0.dp).fillMaxHeight().background(tape.color))
         Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(3.dp)).background(ink.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+        // Tapping the cover opens the tape to see and pick its tracks.
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(3.dp)).background(ink.copy(alpha = 0.12f)).clickable { onOpen(tape) }, contentAlignment = Alignment.Center) {
             art?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                 ?: Text("♫", color = if (classic) tape.color else ink.copy(alpha = 0.6f), fontSize = 16.sp)
         }

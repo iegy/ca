@@ -255,4 +255,9 @@
     <string name="file_info">معلومات الملف</string>
     <string name="add_audio">+ إضافة مسار صوت من ملف</string>
     <string name="audio_added">تمت إضافة مسار الصوت</string>
+    <string name="key_prev">السابق</string>
+    <string name="key_next">التالي</string>
+    <string name="m_open">عرض المقاطع</string>
+    <string name="m_play_all">تشغيل الكل</string>
+    <string name="m_shuffle">عشوائي</string>
 </resources>

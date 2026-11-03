@@ -255,4 +255,9 @@
     <string name="file_info">File info</string>
     <string name="add_audio">+ ADD AUDIO TRACK FROM FILE</string>
     <string name="audio_added">AUDIO TRACK ADDED</string>
+    <string name="key_prev">PREV</string>
+    <string name="key_next">NEXT</string>
+    <string name="m_open">Show tracks</string>
+    <string name="m_play_all">PLAY ALL</string>
+    <string name="m_shuffle">SHUFFLE</string>
 </resources>

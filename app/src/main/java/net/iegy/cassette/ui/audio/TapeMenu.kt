@@ -3,7 +3,10 @@ package net.iegy.cassette.ui.audio
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
@@ -56,7 +60,7 @@ import net.iegy.cassette.ui.common.handFont
 @OptIn(UnstableApi::class)
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TapeMenu(tape: Tape, onInsert: (Tape) -> Unit, onDismiss: () -> Unit) {
+fun TapeMenu(tape: Tape, onInsert: (Tape) -> Unit, onOpen: () -> Unit = {}, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val mixes by Mixtapes.all.collectAsState()
     var naming by remember { mutableStateOf<String?>(null) } // "new" or "rename"
@@ -71,6 +75,7 @@ fun TapeMenu(tape: Tape, onInsert: (Tape) -> Unit, onDismiss: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             if (tape.tracks.isNotEmpty()) {
                 Item(Icons.Default.PlayArrow, stringResource(R.string.m_play)) { onInsert(tape); onDismiss() }
+                if (!single) Item(Icons.AutoMirrored.Filled.List, stringResource(R.string.m_open)) { onOpen() }
                 Item(Icons.AutoMirrored.Filled.PlaylistAdd, stringResource(R.string.m_queue)) {
                     PlayerConnection.enqueue(ctx, if (single) tape.toPlayables().subList(tape.start, tape.start + 1) else tape.toPlayables()); onDismiss()
                 }
@@ -132,3 +137,48 @@ private fun Item(icon: ImageVector, text: String, onClick: () -> Unit) {
 }
 
 @Suppress("unused") private val keep = Modifier.background(androidx.compose.ui.graphics.Color.Transparent)
+
+/** The inside of a tape (album / folder / mixtape …): every track, pick one to start from. */
+@OptIn(UnstableApi::class)
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TapeContents(tape: Tape, onInsert: (Tape) -> Unit, onDismiss: () -> Unit) {
+    val st by PlayerConnection.state.collectAsState()
+    val playing = st.queue.getOrNull(st.index)?.uri
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = P.sheet) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
+            Text(tape.title, color = P.text, fontFamily = handFont(tape.title), fontSize = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("▶ " + stringResource(R.string.m_play_all)) { onInsert(tape.copy(start = 0)); onDismiss() }
+                Pill("🔀 " + stringResource(R.string.m_shuffle)) {
+                    onInsert(tape.copy(start = (tape.tracks.indices).random())); PlayerConnection.setShuffle(true); onDismiss()
+                }
+            }
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 520.dp)) {
+                itemsIndexed(tape.tracks, key = { i, t -> "$i-${t.id}" }) { i, t ->
+                    val now = playing == t.key()
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                            .background(if (now) P.accent.copy(alpha = 0.2f) else androidx.compose.ui.graphics.Color.Transparent)
+                            .clickable { onInsert(tape.copy(start = i)); onDismiss() }
+                            .padding(vertical = 9.dp, horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(if (now) "▶" else String.format(java.util.Locale.US, "%02d", i + 1), color = P.accent, fontFamily = RetroFonts.vcr, fontSize = 18.sp, modifier = Modifier.width(36.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(t.title, color = P.text, fontFamily = RetroFonts.ui, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (t.artist.isNotBlank() && t.artist != "—") Text(t.artist, color = P.faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text(net.iegy.cassette.core.Formats.time(t.durationMs), color = P.muted, fontFamily = RetroFonts.vcr, fontSize = 16.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Pill(t: String, onClick: () -> Unit) {
+    Text(t, color = P.onAccent, fontFamily = RetroFonts.brand, fontSize = 15.sp,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(P.accent).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp))
+}

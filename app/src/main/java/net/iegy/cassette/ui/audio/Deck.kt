@@ -40,6 +40,8 @@ import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Eject
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -370,7 +372,11 @@ fun Deck(
                     slide.animateTo(-1.3f, tween(380)); PlayerConnection.eject(); slide.snapTo(0f)
                 }
             }
-            PhoneJack(sk)
+            // Previous / next track (always change track, whatever the mode).
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MechKey(stringResource(R.string.key_prev), Icons.Default.SkipPrevious, sk, width = 33.dp, height = 28.dp) { PlayerConnection.previous() }
+                MechKey(stringResource(R.string.key_next), Icons.Default.SkipNext, sk, width = 33.dp, height = 28.dp) { PlayerConnection.next() }
+            }
             SystemVolumeFader(sk, Modifier.weight(1f).width(80.dp).padding(vertical = 8.dp))
             RoundKey(sk.accent, stringResource(R.string.key_menu)) { menu = true }
         }

@@ -247,6 +247,7 @@ object PlayerConnection {
         }
     }
 
+    fun setShuffle(on: Boolean) { controller?.shuffleModeEnabled = on }
     fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
     fun setSpeed(speed: Float, pitch: Float) {
         controller?.playbackParameters = PlaybackParameters(speed, pitch)
