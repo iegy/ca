@@ -53,7 +53,10 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Piano-key style transport button that physically sinks when pressed and can stay latched. */
+/**
+ * Piano-key transport button. At rest the key stands proud of the panel (its side is visible);
+ * pressing sinks it flush into its well, and a latched key (PLAY while playing) stays down and lit.
+ */
 @Composable
 fun MechKey(
     label: String,
@@ -69,17 +72,24 @@ fun MechKey(
 ) {
     var pressed by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
-    val depth by animateDpAsState(if (pressed) 5.dp else if (latched) 3.dp else 0.dp, spring(stiffness = 2200f), label = "key")
+    val travel = 8.dp
+    val down = pressed || latched
+    val depth by animateDpAsState(
+        when { pressed -> travel; latched -> travel - 1.dp; else -> 0.dp },
+        spring(dampingRatio = if (down) 0.9f else 0.45f, stiffness = if (down) 3000f else 900f), label = "key",
+    )
+    val face = if (latched) skin.accent else skin.key
+    val side = face.darken(0.35f)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, color = skin.keyText.copy(alpha = 0.75f), fontSize = 9.sp, fontFamily = RetroFonts.brand, letterSpacing = 1.sp)
+        Text(label, color = skin.keyText.copy(alpha = 0.75f), fontSize = 9.sp, fontFamily = RetroFonts.brand, letterSpacing = 1.sp, maxLines = 1)
         Box(
             Modifier
-                .width(width).height(height + 6.dp)
+                .width(width).height(height + travel)
                 .pointerInput(onLongPress) {
                     detectTapGestures(
                         onPress = {
                             pressed = true
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             Clicker.click()
                             tryAwaitRelease()
                             pressed = false
@@ -90,26 +100,26 @@ fun MechKey(
                     )
                 }
         ) {
-            // Key well / shadow.
+            // The slot in the panel.
+            Box(Modifier.fillMaxWidth().height(height + travel).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.55f)))
+            // The key's visible side (shrinks as it goes down).
             Box(
-                Modifier.fillMaxWidth().height(height).offset(y = 6.dp)
-                    .clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha = 0.45f))
+                Modifier.fillMaxWidth().height(height + travel - depth).offset(y = depth)
+                    .clip(RoundedCornerShape(7.dp)).background(side)
             )
+            // Key top.
             Box(
                 Modifier.fillMaxWidth().height(height).offset(y = depth)
-                    .shadow(if (pressed) 1.dp else 3.dp, RoundedCornerShape(7.dp))
                     .clip(RoundedCornerShape(7.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            if (latched) listOf(skin.accent, skin.accent.copy(red = skin.accent.red * 0.85f))
-                            else listOf(skin.key, skin.key.copy(alpha = 1f).let { Color(it.red * 0.86f, it.green * 0.86f, it.blue * 0.9f) })
-                        )
-                    )
-                    .border(1.dp, Color.Black.copy(alpha = 0.25f), RoundedCornerShape(7.dp)),
+                    .background(Brush.verticalGradient(listOf(face.lighten(if (down) 0f else 0.12f), face, face.darken(if (down) 0.18f else 0.08f))))
+                    .border(1.dp, Color.Black.copy(alpha = if (down) 0.4f else 0.2f), RoundedCornerShape(7.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, label, tint = if (latched) Color(0xFF2A1A05) else skin.keyText, modifier = Modifier.size(22.dp))
+                // Inner shadow at the top edge when the key is sunk.
+                if (down) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.28f), 0.3f to Color.Transparent)))
+                Icon(icon, label, tint = if (latched) Color(0xFF2A1A05) else skin.keyText.copy(alpha = if (pressed) 0.7f else 1f), modifier = Modifier.size(22.dp))
             }
+            if (latched) Box(Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = depth + 5.dp).size(6.dp).clip(CircleShape).background(Color(0xFFFFE9A8)))
         }
     }
 }

@@ -86,6 +86,7 @@ import net.iegy.cassette.playback.AudioService
 import net.iegy.cassette.playback.DeckState
 import net.iegy.cassette.playback.PlayerConnection
 import net.iegy.cassette.ui.common.CassetteTape
+import net.iegy.cassette.ui.common.TapeStyle
 import net.iegy.cassette.ui.common.Clicker
 import net.iegy.cassette.ui.common.DeckSkin
 import net.iegy.cassette.ui.common.Fader
@@ -191,6 +192,7 @@ fun AudioMode(wide: Boolean) {
                         shadowElevation = 18f
                     },
                 shell = Color(0xFFF1EEE8), label = t.color, title = t.title,
+                style = TapeStyle.pick(Prefs.tapeStyle, t.key.hashCode()),
             )
         }
     }
@@ -210,7 +212,8 @@ fun Deck(
 ) {
     val st by PlayerConnection.state.collectAsState()
     val engine by AudioService.engine.collectAsState()
-    val vuReal by AudioFx.vu.collectAsState()
+    val pver by Prefs.version.collectAsState()
+    val tapePref = remember(pver) { Prefs.tapeStyle }
     val scope = rememberCoroutineScope()
     var scanSpeed by remember { mutableFloatStateOf(0f) }
     var scanJob by remember { mutableStateOf<Job?>(null) }
@@ -218,20 +221,19 @@ fun Deck(
     val slide = remember { Animatable(0f) }
     val ctx = LocalContext.current
 
+    val curUri = st.queue.getOrNull(st.index)?.uri
+    val lyrics by net.iegy.cassette.core.LyricsRepo.current.collectAsState()
+    LaunchedEffect(curUri, st.title) {
+        net.iegy.cassette.core.LyricsRepo.current.value = null
+        if (curUri != null && st.title.isNotEmpty())
+            net.iegy.cassette.core.LyricsRepo.current.value = net.iegy.cassette.core.LyricsRepo.load(ctx, curUri, st.title, st.artist, st.durationMs)
+    }
+    val lyricLine = lyrics?.let { l -> l.indexAt(st.positionMs).takeIf { it >= 0 }?.let { l.lines[it].text } }
+
     LaunchedEffect(insertKey) {
         if (insertKey > 0) { slide.snapTo(-1.3f); slide.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 260f)) }
     }
 
-    // VLC gives no PCM access: animate the needles from the playing state instead.
-    var fakeVu by remember { mutableStateOf(0f to 0f) }
-    LaunchedEffect(st.isPlaying, engine) {
-        while (st.isPlaying && engine == "VLC") {
-            fakeVu = (0.35f + Random.nextFloat() * 0.5f) to (0.35f + Random.nextFloat() * 0.5f)
-            delay(140)
-        }
-        if (!st.isPlaying) fakeVu = 0f to 0f
-    }
-    val vu = if (engine == "VLC") fakeVu else if (st.isPlaying) vuReal else 0f to 0f
 
     fun startScan(dir: Int) {
         scanJob?.cancel()
@@ -289,6 +291,7 @@ fun Deck(
                         },
                         shell = sk.shell, label = labelColor, title = title, subtitle = st.artist,
                         progress = progress, speed = reelSpeed,
+                        style = TapeStyle.pick(tapePref, abs(st.album.hashCode() + st.artist.hashCode())),
                     )
                 } else {
                     val moSize = minOf(maxWidth, maxHeight) * 0.45f
@@ -301,16 +304,17 @@ fun Deck(
             }
             Spacer(Modifier.height(8.dp))
             LcdStrip(
-                if (st.hasTape) "${st.index + 1}/${st.queue.size}  $title — ${st.artist}" else "NO TAPE",
+                when {
+                    !st.hasTape -> "NO TAPE"
+                    !lyricLine.isNullOrBlank() -> "♪ $lyricLine"
+                    else -> "${st.index + 1}/${st.queue.size}  $title — ${st.artist}"
+                },
                 sk.lcd, Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(6.dp))
             TapeScrubber(progress, st.durationMs, sk, st.abA, st.abB) { PlayerConnection.seekTo((it * st.durationMs).toLong()) }
             Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth().height(if (wide) 64.dp else 54.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                VuMeter(vu.first * 1.25f, "L", Modifier.weight(1f).fillMaxHeight())
-                VuMeter(vu.second * 1.25f, "R", Modifier.weight(1f).fillMaxHeight())
-            }
+            VuPair(st.isPlaying, engine, Modifier.fillMaxWidth().height(if (wide) 64.dp else 54.dp))
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -323,7 +327,7 @@ fun Deck(
                     Text(stringResource(R.string.deck_counter), color = sk.ink.copy(alpha = 0.75f), fontSize = 9.sp, fontFamily = RetroFonts.brand)
                 }
                 Spacer(Modifier.weight(1f))
-                DeckToggles(st, sk, engine)
+                DeckToggles(st, sk, engine, curUri)
             }
             if (!wide) {
                 Spacer(Modifier.height(6.dp))
@@ -366,6 +370,27 @@ fun Deck(
     if (menu) DeckMenuSheet(sk, onDismiss = { menu = false })
 }
 
+/** Collects the meter levels here so only the needles recompose ~30×/s, not the whole deck. */
+@OptIn(UnstableApi::class)
+@Composable
+private fun VuPair(playing: Boolean, engine: String, modifier: Modifier) {
+    val real by AudioFx.vu.collectAsState()
+    // Mo2 gives no PCM access: animate the needles from the playing state instead.
+    var fake by remember { mutableStateOf(0f to 0f) }
+    LaunchedEffect(playing, engine) {
+        while (playing && engine == "VLC") {
+            fake = (0.35f + Random.nextFloat() * 0.5f) to (0.35f + Random.nextFloat() * 0.5f)
+            delay(140)
+        }
+        if (!playing) fake = 0f to 0f
+    }
+    val vu = if (!playing) 0f to 0f else if (engine == "VLC") fake else real
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        VuMeter(vu.first * 1.25f, "L", Modifier.weight(1f).fillMaxHeight())
+        VuMeter(vu.second * 1.25f, "R", Modifier.weight(1f).fillMaxHeight())
+    }
+}
+
 @Composable
 private fun PhoneJack(sk: DeckSkin) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -396,9 +421,12 @@ private fun SystemVolumeFader(sk: DeckSkin, modifier: Modifier) {
 }
 
 @Composable
-private fun DeckToggles(st: DeckState, sk: DeckSkin, engine: String) {
+private fun DeckToggles(st: DeckState, sk: DeckSkin, engine: String, uri: String?) {
+    val mixes by net.iegy.cassette.core.Mixtapes.all.collectAsState()
+    val fav = remember(mixes, uri) { net.iegy.cassette.core.Mixtapes.isFavorite(uri) }
     Column(horizontalAlignment = Alignment.End) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Chip(if (fav) "♥" else "♡", fav, sk) { uri?.let { net.iegy.cassette.core.Mixtapes.toggleFavorite(it) } }
             Chip(when (st.repeat) { Player.REPEAT_MODE_ONE -> "RPT 1"; Player.REPEAT_MODE_ALL -> "RPT ∞"; else -> "RPT" }, st.repeat != Player.REPEAT_MODE_OFF, sk) { PlayerConnection.cycleRepeat() }
             Chip("SHUF", st.shuffle, sk) { PlayerConnection.toggleShuffle() }
             Chip(if (st.abA >= 0 && st.abB < 0) "A-…" else "A-B", st.abA >= 0, sk) { PlayerConnection.abRepeat() }

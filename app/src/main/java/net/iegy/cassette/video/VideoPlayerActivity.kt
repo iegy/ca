@@ -83,6 +83,7 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
     var sleepAt by mutableLongStateOf(0L)
     var casting by mutableStateOf(false); private set
     var osdMessage by mutableStateOf<String?>(null)
+    var bookmarks by mutableStateOf<List<Long>>(emptyList()); private set
 
     lateinit var host: FrameLayout
     private val handler = Handler(Looper.getMainLooper())
@@ -139,6 +140,7 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
         engine?.let { e -> host.removeView(e.view); e.release() }
         engine = null
         title = item.title
+        bookmarks = Prefs.bookmarks(item.uri.toString())
         errorText = null
         appliedDelays = false
         abA = -1; abB = -1
@@ -218,6 +220,24 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
             abB < 0 && position > abA + 500 -> { abB = position; osdMessage = "A-B ⟲" }
             else -> { abA = -1; abB = -1; osdMessage = "A-B OFF" }
         }
+    }
+
+    fun addBookmark() {
+        val item = current ?: return
+        bookmarks = (bookmarks + position).distinct().sorted()
+        Prefs.setBookmarks(item.uri.toString(), bookmarks)
+        osdMessage = "★ ${Formats.time(position)}"
+    }
+
+    fun removeBookmark(ms: Long) {
+        val item = current ?: return
+        bookmarks = bookmarks - ms
+        Prefs.setBookmarks(item.uri.toString(), bookmarks)
+    }
+
+    fun addSubtitleFile(f: File) {
+        engine?.addSubtitle(f)
+        osdMessage = getString(R.string.sub_loaded)
     }
 
     fun addSubtitle(uri: android.net.Uri) {

@@ -50,6 +50,9 @@ val Skins = listOf(
     DeckSkin("Hi-Fi Silver", "SX-80", Color(0xFFC7CBD1), Color(0xFF8E939B), Color(0xFF2B2C30), Color(0xFF151518), Color(0xFFDADDE2), Color(0xFF1E1F23), Color(0xFF23252B), Color(0xFF2EA3F2), Color(0xFFE9E4D8), Color(0xFF7DF9FF)),
     DeckSkin("Midnight", "NX-9", Color(0xFF1F2430), Color(0xFF12151C), Color(0xFF39404F), Color(0xFF262B36), Color(0xFF4A5264), Color(0xFFDDE3F0), Color(0xFFDDE3F0), Color(0xFF7FD1B9), Color(0xFF2F3440), Color(0xFF7FD1B9)),
     DeckSkin("Walnut", "W-70", Color(0xFFEFE5CF), Color(0xFFCDBF9E), Color(0xFF6B4A32), Color(0xFF4A3121), Color(0xFFF6EFDF), Color(0xFF3A2A1C), Color(0xFF3A2A1C), Color(0xFFD9572B), Color(0xFFF6F0E2), Color(0xFFFFB347)),
+    DeckSkin("Walkman Blue", "WM-2", Color(0xFF2F5D9E), Color(0xFF1C3C6E), Color(0xFFD9DCE2), Color(0xFFA9AEB8), Color(0xFFF4F5F8), Color(0xFF1C2A44), Color(0xFFEAF0FA), Color(0xFFF2A93B), Color(0xFFF1EEE8), Color(0xFF9FD8FF)),
+    DeckSkin("Boombox", "BX-85", Color(0xFF2A2A2E), Color(0xFF111113), Color(0xFFB9BEC6), Color(0xFF7E848E), Color(0xFFE6E8EC), Color(0xFF1A1A1E), Color(0xFFE6E8EC), Color(0xFFE5482F), Color(0xFF1C1C20), Color(0xFFFF5E3A)),
+    DeckSkin("Pastel", "PX-1", Color(0xFFF4B6C2), Color(0xFFD98CA0), Color(0xFFFFF6EC), Color(0xFFE8D9C8), Color(0xFFFFFFFF), Color(0xFF5A3B49), Color(0xFF4A2B39), Color(0xFF7FC8A9), Color(0xFFFFFBF5), Color(0xFF7FC8A9)),
 )
 
 fun skin(i: Int) = Skins[i.coerceIn(0, Skins.size - 1)]

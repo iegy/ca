@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,6 +86,31 @@ fun SettingsScreen() {
         Toggle(stringResource(R.string.set_sub_bold), Prefs.subBold) { Prefs.subBold = it; bump() }
         Toggle(stringResource(R.string.set_sub_outline), Prefs.subOutline) { Prefs.subOutline = it; bump() }
         Toggle(stringResource(R.string.sub_background), Prefs.subBg) { Prefs.subBg = it; bump() }
+
+        Section(stringResource(R.string.set_os))
+        Hint(stringResource(R.string.set_os_hint))
+        var langs by remember { mutableStateOf(Prefs.subLangs) }
+        Text(stringResource(R.string.set_os_langs), color = P.text, fontFamily = RetroFonts.ui, fontSize = 15.sp)
+        OutlinedTextField(langs, { langs = it.lowercase().filter { c -> c.isLetter() || c == ',' || c == '-' }; Prefs.subLangs = langs }, singleLine = true)
+        if (Prefs.osToken.isNotBlank()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.os_logged, Prefs.osUser), color = P.vcr, fontFamily = RetroFonts.ui, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Btn(stringResource(R.string.os_logout)) { net.iegy.cassette.core.OpenSubs.logout(); bump() }
+            }
+        } else {
+            var user by remember { mutableStateOf("") }
+            var pass by remember { mutableStateOf("") }
+            var err by remember { mutableStateOf<String?>(null) }
+            OutlinedTextField(user, { user = it }, singleLine = true, label = { Text(stringResource(R.string.username)) })
+            OutlinedTextField(pass, { pass = it }, singleLine = true, label = { Text(stringResource(R.string.password)) },
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+            Btn(stringResource(R.string.os_login)) {
+                scope.launch {
+                    net.iegy.cassette.core.OpenSubs.login(user.trim(), pass).onSuccess { err = null; pass = ""; bump() }.onFailure { err = it.message }
+                }
+            }
+            err?.let { Text(it, color = Color(0xFFE5482F), fontSize = 13.sp) }
+        }
 
         Section(stringResource(R.string.set_video))
         Toggle(stringResource(R.string.set_resume), Prefs.autoResume) { Prefs.autoResume = it; bump() }

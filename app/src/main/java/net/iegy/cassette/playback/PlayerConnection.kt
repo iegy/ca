@@ -24,7 +24,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import net.iegy.cassette.core.Playable
 
-data class QueueItem(val title: String, val artist: String)
+data class QueueItem(val title: String, val artist: String, val uri: String = "")
 
 data class DeckState(
     val connected: Boolean = false,
@@ -109,7 +109,7 @@ object PlayerConnection {
         val md = c.mediaMetadata
         val queue = (0 until c.mediaItemCount).map {
             val m = c.getMediaItemAt(it).mediaMetadata
-            QueueItem(m.title?.toString() ?: "", m.artist?.toString() ?: "")
+            QueueItem(m.title?.toString() ?: "", m.artist?.toString() ?: "", c.getMediaItemAt(it).mediaId)
         }
         val prev = _state.value
         _state.value = prev.copy(
@@ -218,10 +218,10 @@ object PlayerConnection {
         sleepJob = scope.launch {
             delay(minutes * 60_000L - 8000)
             // Gentle 8-second fade like a deck winding down.
-            val c = controller
-            val v0 = c?.volume ?: 1f
-            for (i in 1..16) { c?.volume = v0 * (1f - i / 16f); delay(500) }
-            c?.pause(); c?.volume = v0
+            for (i in 1..16) { AudioService.duck = 1f - i / 16f; delay(500) }
+            controller?.pause()
+            delay(300)
+            AudioService.duck = 1f
             _state.value = _state.value.copy(sleepAt = 0)
         }
     }

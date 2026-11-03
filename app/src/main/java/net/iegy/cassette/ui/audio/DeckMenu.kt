@@ -60,6 +60,8 @@ import net.iegy.cassette.ui.common.Fader
 import net.iegy.cassette.ui.common.P
 import net.iegy.cassette.ui.common.RetroFonts
 import net.iegy.cassette.ui.common.Skins
+import net.iegy.cassette.ui.common.CassetteTape
+import net.iegy.cassette.ui.common.TapeStyle
 
 @OptIn(UnstableApi::class)
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
@@ -67,7 +69,7 @@ import net.iegy.cassette.ui.common.Skins
 fun DeckMenuSheet(sk: DeckSkin, onDismiss: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var tab by remember { mutableIntStateOf(0) }
-    val tabs = listOf(R.string.menu_eq, R.string.menu_speed, R.string.menu_timer, R.string.menu_queue, R.string.menu_look)
+    val tabs = listOf(R.string.menu_eq, R.string.menu_speed, R.string.menu_timer, R.string.menu_queue, R.string.menu_lyrics, R.string.menu_look)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = P.sheet) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -87,6 +89,7 @@ fun DeckMenuSheet(sk: DeckSkin, onDismiss: () -> Unit) {
                 1 -> SpeedPanel(sk)
                 2 -> TimerPanel(sk)
                 3 -> QueuePanel(sk)
+                4 -> LyricsPanel(sk)
                 else -> LookPanel()
             }
         }
@@ -156,6 +159,10 @@ private fun SpeedPanel(sk: DeckSkin) {
         pitch = (0.5f + it * 1.5f).let { v -> kotlin.math.round(v * 20) / 20 }
         PlayerConnection.setSpeed(speed, pitch)
     }
+    var fade by remember { mutableIntStateOf(Prefs.fadeSeconds) }
+    LabeledSlider(stringResource(R.string.fade_label, if (fade == 0) "OFF" else "${fade}s"), fade / 12f, sk) {
+        fade = (it * 12).toInt(); Prefs.fadeSeconds = fade
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { v ->
             Text(
@@ -195,6 +202,23 @@ private fun TimerPanel(sk: DeckSkin) {
 private fun QueuePanel(sk: DeckSkin) {
     val st by PlayerConnection.state.collectAsState()
     if (st.queue.isEmpty()) { Text(stringResource(R.string.queue_empty), color = P.faint, fontFamily = RetroFonts.ui); return }
+    var naming by remember { mutableStateOf(false) }
+    Text(
+        "＋ " + stringResource(R.string.save_queue_mix), color = P.onAccent, fontFamily = RetroFonts.brand, fontSize = 15.sp,
+        modifier = Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(6.dp)).background(P.accent).clickable { naming = true }.padding(horizontal = 12.dp, vertical = 5.dp),
+    )
+    if (naming) {
+        var name by remember { mutableStateOf("") }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { naming = false },
+            title = { Text(stringResource(R.string.m_new_mix)) },
+            text = { androidx.compose.material3.OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(R.string.m_name)) }) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                if (name.isNotBlank()) net.iegy.cassette.core.Mixtapes.create(name.trim(), st.queue.map { it.uri }.filter { it.isNotEmpty() })
+                naming = false
+            }) { Text("OK") } },
+        )
+    }
     LazyColumn(Modifier.heightIn(max = 420.dp)) {
         itemsIndexed(st.queue) { i, q ->
             Row(
@@ -238,6 +262,23 @@ private fun LookPanel() {
             }
         }
     }
+    var tape by remember { mutableIntStateOf(Prefs.tapeStyle) }
+    Text(stringResource(R.string.look_tape), color = P.text, fontFamily = RetroFonts.brand, fontSize = 18.sp)
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        (0..TapeStyle.entries.size).forEach { i ->
+            val st = if (i == 0) TapeStyle.CLASSIC else TapeStyle.entries[i - 1]
+            Column(
+                Modifier.clip(RoundedCornerShape(8.dp)).border(if (i == tape) 3.dp else 1.dp, if (i == tape) P.accent else P.line, RoundedCornerShape(8.dp))
+                    .clickable { tape = i; Prefs.tapeStyle = i }.padding(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (i == 0) Box(Modifier.size(110.dp, 70.dp), contentAlignment = Alignment.Center) {
+                    Text("🎲", fontSize = 30.sp)
+                } else CassetteTape(Modifier.size(110.dp, 70.dp), shell = Color(0xFFF1EEE8), label = Color(0xFFC8323B), title = "Side A", style = st)
+                Text(if (i == 0) stringResource(R.string.tape_mix) else st.label, color = P.text, fontFamily = RetroFonts.brand, fontSize = 12.sp)
+            }
+        }
+    }
     ToggleRow(stringResource(R.string.look_click), click) { click = it; Prefs.clickSound = it }
     ToggleRow(stringResource(R.string.look_silence), silence) { silence = it; Prefs.skipSilence = it }
 }
@@ -261,3 +302,30 @@ fun LabeledSlider(label: String, value: Float, sk: DeckSkin, onChange: (Float) -
     }
 }
 
+
+@Composable
+private fun LyricsPanel(sk: DeckSkin) {
+    val st by PlayerConnection.state.collectAsState()
+    val lyrics by net.iegy.cassette.core.LyricsRepo.current.collectAsState()
+    var online by remember { mutableStateOf(Prefs.onlineLyrics) }
+    val l = lyrics
+    if (l == null) {
+        Text(stringResource(R.string.lyrics_none), color = P.faint, fontFamily = RetroFonts.ui, fontSize = 14.sp)
+    } else {
+        val cur = l.indexAt(st.positionMs)
+        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        androidx.compose.runtime.LaunchedEffect(cur) { if (cur > 2) list.animateScrollToItem(cur - 2) }
+        LazyColumn(Modifier.heightIn(max = 380.dp), state = list) {
+            itemsIndexed(l.lines) { i, line ->
+                Text(
+                    line.text.ifBlank { "♪" },
+                    color = if (i == cur) sk.accent else P.text.copy(alpha = if (l.synced) 0.6f else 0.9f),
+                    fontFamily = RetroFonts.ui, fontSize = if (i == cur) 19.sp else 16.sp,
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = l.synced) { PlayerConnection.seekTo(line.timeMs) }.padding(vertical = 4.dp),
+                )
+            }
+        }
+        Text(stringResource(R.string.lyrics_source, l.source), color = P.faint, fontSize = 11.sp)
+    }
+    ToggleRow(stringResource(R.string.lyrics_online), online) { online = it; Prefs.onlineLyrics = it }
+}

@@ -118,6 +118,9 @@ class MainActivity : AppCompatActivity() {
         return perms.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
     }
 
+    val tabState = androidx.compose.runtime.mutableIntStateOf(Prefs.lastTab.coerceIn(0, 4))
+    fun switchTab(t: Int) { tabState.intValue = t; Prefs.lastTab = t }
+
     fun loadLibrary() { lifecycleScope.launch { MediaRepository.refresh(this@MainActivity) } }
 }
 
@@ -125,7 +128,7 @@ class MainActivity : AppCompatActivity() {
 private fun MainScreen() {
     val act = LocalContext.current as MainActivity
     val scope = rememberCoroutineScope()
-    var tab by remember { mutableIntStateOf(Prefs.lastTab.coerceIn(0, 3)) }
+    var tab by act.tabState
     var update by remember { mutableStateOf<Release?>(null) }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { act.loadLibrary() }
 
@@ -151,7 +154,8 @@ private fun MainScreen() {
                 when (tab) {
                     0 -> AudioMode(wide)
                     1 -> VhsLibrary(wide)
-                    2 -> NetworkScreen()
+                    2 -> net.iegy.cassette.ui.files.FilesScreen()
+                    3 -> NetworkScreen()
                     else -> SettingsScreen()
                 }
             }
@@ -177,28 +181,29 @@ private fun MainScreen() {
 /** Top selector styled like a deck's function slide-switch. */
 @Composable
 private fun ModeBar(tab: Int, onTab: (Int) -> Unit) {
-    val labels = listOf(stringResource(R.string.mode_audio), stringResource(R.string.mode_video), stringResource(R.string.mode_net))
-    val pos by animateFloatAsState(tab.coerceAtMost(2).toFloat(), label = "switch")
+    val labels = listOf(stringResource(R.string.mode_audio), stringResource(R.string.mode_video), stringResource(R.string.mode_files), stringResource(R.string.mode_net))
+    val n = labels.size
+    val pos by animateFloatAsState(tab.coerceAtMost(n - 1).toFloat(), label = "switch")
     Row(Modifier.fillMaxWidth().background(P.bg2).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("◉ CASSETTE", color = P.accent, fontFamily = RetroFonts.brand, fontSize = 18.sp, letterSpacing = 2.sp)
         val acc = P.accent
         val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
         Box(Modifier.weight(1f).padding(horizontal = 10.dp).height(34.dp).clip(RoundedCornerShape(8.dp)).background(P.chip)) {
             Canvas(Modifier.fillMaxSize()) {
-                val w = size.width / 3
+                val w = size.width / n
                 // Row children are mirrored in Arabic, so the highlight must be too.
                 val x = if (rtl) size.width - w * (pos + 1) else w * pos
-                if (tab <= 2) drawRoundRect(acc, Offset(x + 3f, 3f), Size(w - 6f, size.height - 6f), CornerRadius(14f))
+                if (tab < n) drawRoundRect(acc, Offset(x + 3f, 3f), Size(w - 6f, size.height - 6f), CornerRadius(14f))
             }
             Row(Modifier.fillMaxSize()) {
                 labels.forEachIndexed { i, l ->
                     Box(Modifier.weight(1f).fillMaxSize().clickable { onTab(i) }, contentAlignment = Alignment.Center) {
-                        Text(l, fontFamily = RetroFonts.brand, fontSize = 15.sp, letterSpacing = 2.sp, color = if (i == tab) P.onAccent else P.muted)
+                        Text(l, fontFamily = RetroFonts.brand, fontSize = 14.sp, letterSpacing = 1.sp, maxLines = 1, color = if (i == tab) P.onAccent else P.muted)
                     }
                 }
             }
         }
         CastButton(Modifier.size(40.dp))
-        IconButton(onClick = { onTab(3) }) { Icon(Icons.Default.Settings, null, tint = if (tab == 3) P.accent else P.muted) }
+        IconButton(onClick = { onTab(4) }) { Icon(Icons.Default.Settings, null, tint = if (tab == 4) P.accent else P.muted) }
     }
 }

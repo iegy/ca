@@ -62,6 +62,14 @@ object Prefs {
     var theme: Int get() = i("theme", 0); set(v) = put { putInt("theme", v) }
     /** 0 = classic paper J-cards with a colour band, 1 = fully coloured spines. */
     var rackStyle: Int get() = i("rack_style", 0); set(v) = put { putInt("rack_style", v) }
+    /** 0 = mix styles per album, otherwise TapeStyle ordinal + 1. */
+    var tapeStyle: Int get() = i("tape_style", 0); set(v) = put { putInt("tape_style", v) }
+    var fadeSeconds: Int get() = i("fade_s", 0); set(v) = put { putInt("fade_s", v) }
+    var onlineLyrics: Boolean get() = b("lyrics_online", true); set(v) = put { putBoolean("lyrics_online", v) }
+    var osUser: String get() = s("os_user", ""); set(v) = put { putString("os_user", v) }
+    var osToken: String get() = s("os_token", ""); set(v) = put { putString("os_token", v) }
+    var osApiKey: String get() = s("os_key", ""); set(v) = put { putString("os_key", v) }
+    var subLangs: String get() = s("sub_langs", "ar,en"); set(v) = put { putString("sub_langs", v) }
     var lastTab: Int get() = i("tab", 0); set(v) = put { putInt("tab", v) }
     var lastUpdateCheck: Long get() = sp.getLong("upd_check", 0); set(v) = put { putLong("upd_check", v) }
 
@@ -71,6 +79,10 @@ object Prefs {
         if (dur > 0 && pos > dur - 15_000) remove("pos_" + key.hashCode())
         else if (pos > 5_000) putLong("pos_" + key.hashCode(), pos)
     }
+
+    fun bookmarks(key: String): List<Long> =
+        s("bm_" + key.hashCode(), "").split(',').mapNotNull { it.toLongOrNull() }.sorted()
+    fun setBookmarks(key: String, list: List<Long>) = put { putString("bm_" + key.hashCode(), list.distinct().sorted().joinToString(",")) }
 
     var urlHistory: List<String>
         get() = s("url_hist", "").split('\n').filter { it.isNotBlank() }

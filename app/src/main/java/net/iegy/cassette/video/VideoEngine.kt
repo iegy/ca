@@ -70,6 +70,8 @@ interface VideoEngine {
     fun scaleModes(): List<ScaleMode>
     fun setScale(mode: ScaleMode)
     fun setBoost(percent: Int)
+    /** (start ms, name) — only Mo2 can read container chapters. */
+    fun chapters(): List<Pair<Long, String>> = emptyList()
     fun release()
 }
 
@@ -328,6 +330,8 @@ class VlcEngine(private val ctx: Context, private val listener: EngineListener) 
         }
     }
     override fun setBoost(percent: Int) { mp.volume = percent.coerceIn(0, 200) }
+    override fun chapters(): List<Pair<Long, String>> =
+        runCatching { mp.getChapters(-1)?.mapIndexed { i, c -> c.timeOffset to (c.name?.takeIf { it.isNotBlank() } ?: "Chapter ${i + 1}") } }.getOrNull() ?: emptyList()
 
     override fun release() {
         mp.setEventListener(null)

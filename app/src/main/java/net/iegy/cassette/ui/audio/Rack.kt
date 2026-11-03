@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import net.iegy.cassette.R
 import net.iegy.cassette.core.MediaRepository
 import net.iegy.cassette.core.Track
+import net.iegy.cassette.core.key
 import net.iegy.cassette.ui.common.LabelColors
 import net.iegy.cassette.ui.common.RetroFonts
 import net.iegy.cassette.ui.common.Screw
@@ -77,16 +79,25 @@ data class Tape(
     val start: Int = 0,
     val color: Color,
     val art: android.net.Uri? = null,
+    val mixId: String? = null,
 )
 
-enum class RackTab(val res: Int) { ALBUMS(R.string.rack_albums), SONGS(R.string.rack_songs), ARTISTS(R.string.rack_artists), FOLDERS(R.string.rack_folders) }
+enum class RackTab(val res: Int) { MIXTAPES(R.string.rack_mixtapes), ALBUMS(R.string.rack_albums), SONGS(R.string.rack_songs), ARTISTS(R.string.rack_artists), FOLDERS(R.string.rack_folders) }
 
 private fun colorFor(seed: Long) = LabelColors[((seed % LabelColors.size + LabelColors.size) % LabelColors.size).toInt()]
 
 private fun known(s: String) = s.isNotBlank() && s != "—" && !s.equals("<unknown>", true)
 private fun join(artist: String, title: String) = if (known(artist) && !artist.equals(title, true)) "$artist — $title" else title
 
-fun buildTapes(tab: RackTab, all: List<Track>, query: String): List<Tape> {
+fun buildTapes(tab: RackTab, all: List<Track>, query: String, mixes: List<net.iegy.cassette.core.Mixtape> = emptyList(), favName: String = "★"): List<Tape> {
+    if (tab == RackTab.MIXTAPES) {
+        val byKey = all.associateBy { it.key() }
+        return mixes.filter { query.isBlank() || it.name.contains(query, true) }.map { m ->
+            val tr = m.uris.mapNotNull { byKey[it] }
+            val name = if (m.id == net.iegy.cassette.core.Mixtapes.FAV) favName else m.name
+            Tape("mx${m.id}", name, "${tr.size} ♪", tr, 0, if (m.id == net.iegy.cassette.core.Mixtapes.FAV) Color(0xFFD1495B) else LabelColors[m.color % LabelColors.size], null, m.id)
+        }
+    }
     val q = query.trim().lowercase()
     val list = if (q.isEmpty()) all else all.filter {
         it.title.lowercase().contains(q) || it.artist.lowercase().contains(q) || it.album.lowercase().contains(q) || it.folder.lowercase().contains(q)
@@ -101,6 +112,7 @@ fun buildTapes(tab: RackTab, all: List<Track>, query: String): List<Tape> {
         RackTab.ARTISTS -> list.groupBy { it.artist }.toSortedMap(String.CASE_INSENSITIVE_ORDER).map { (a, t) ->
             Tape("ar$a", a, "${t.size} ♪", t.sortedBy { it.album + it.trackNo }, 0, colorFor(a.hashCode().toLong()), null)
         }
+        RackTab.MIXTAPES -> emptyList()
         RackTab.FOLDERS -> list.groupBy { it.folder }.toSortedMap(String.CASE_INSENSITIVE_ORDER).map { (f, t) ->
             Tape("f$f", f, "${t.size} ♪", t.sortedBy { it.title.lowercase() }, 0, colorFor(f.hashCode().toLong() + 3), null)
         }
@@ -118,9 +130,12 @@ fun RackPane(
 ) {
     val tracks by MediaRepository.tracks.collectAsState()
     var tab by rememberSaveable { mutableStateOf(RackTab.ALBUMS) }
+    val mixes by net.iegy.cassette.core.Mixtapes.all.collectAsState()
+    var menuTape by remember { mutableStateOf<Tape?>(null) }
+    val favName = stringResource(R.string.favorites)
     var query by rememberSaveable { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
-    val tapes = remember(tracks, tab, query) { buildTapes(tab, tracks, query) }
+    val tapes = remember(tracks, tab, query, mixes) { buildTapes(tab, tracks, query, mixes, favName) }
     val listState = rememberLazyListState()
     val ver by Prefs.version.collectAsState()
     val classic = remember(ver) { Prefs.rackStyle == 0 }
@@ -170,18 +185,19 @@ fun RackPane(
             }
             LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 items(tapes, key = { it.key }) { tape ->
-                    TapeSpine(tape, classic, onInsert, onDragStart, onDrag, onDragEnd)
+                    TapeSpine(tape, classic, { if (it.tracks.isNotEmpty()) onInsert(it) }, { menuTape = it }, onDragStart, onDrag, onDragEnd)
                 }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Screw(size = 12.dp)
             Text(
-                stringResource(R.string.rack_hint), color = P.accent, fontFamily = RetroFonts.brand, fontSize = 12.sp,
+                stringResource(R.string.rack_hint_long), color = P.accent, fontFamily = RetroFonts.brand, fontSize = 12.sp,
                 letterSpacing = 1.sp, modifier = Modifier.padding(horizontal = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }
+    menuTape?.let { t -> TapeMenu(t, onInsert) { menuTape = null } }
 }
 
 @Composable
@@ -189,6 +205,7 @@ private fun TapeSpine(
     tape: Tape,
     classic: Boolean,
     onInsert: (Tape) -> Unit,
+    onMenu: (Tape) -> Unit,
     onDragStart: (Tape, Offset) -> Unit,
     onDrag: (Offset) -> Unit,
     onDragEnd: () -> Unit,
@@ -220,7 +237,7 @@ private fun TapeSpine(
                     }
                 }
             }
-            .clickable { onInsert(tape) },
+            .combinedClickable(onLongClick = { onMenu(tape) }) { onInsert(tape) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Colour band (the J-card stripe).

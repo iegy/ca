@@ -89,10 +89,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import net.iegy.cassette.R
 import net.iegy.cassette.cast.CastButton
 import net.iegy.cassette.core.Formats
 import net.iegy.cassette.core.Prefs
+import net.iegy.cassette.ui.common.Ltr
 import net.iegy.cassette.ui.common.RetroFonts
 import net.iegy.cassette.ui.common.VcrGreen
 import net.iegy.cassette.ui.common.basicMarqueeSafe
@@ -304,13 +306,13 @@ private fun Controls(act: VideoPlayerActivity, crt: Boolean, onCrt: (Boolean) ->
             }
             Spacer(Modifier.weight(1f))
             // Centre transport.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            Ltr { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 Big(Icons.Default.SkipPrevious, 44.dp) { act.previous() }
                 Big(Icons.Default.FastRewind, 44.dp) { act.seekBy(-Prefs.seekStep * 1000L) }
                 Big(if (act.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, 64.dp) { act.togglePlay() }
                 Big(Icons.Default.FastForward, 44.dp) { act.seekBy(Prefs.seekStep * 1000L) }
                 Big(Icons.Default.SkipNext, 44.dp) { act.next() }
-            }
+            } }
             Spacer(Modifier.weight(1f))
             SeekBar(act)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
@@ -355,7 +357,9 @@ private fun SeekBar(act: VideoPlayerActivity) {
     var drag by remember { mutableStateOf<Float?>(null) }
     val d = act.duration
     val p = drag ?: if (d > 0) act.position.toFloat() / d else 0f
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    val bms = act.bookmarks
+    val chs = remember(act.tracksVersion, act.engine, d) { act.engine?.chapters()?.map { it.first }.orEmpty() }
+    Ltr { Row(verticalAlignment = Alignment.CenterVertically) {
         Text(Formats.time((p * d).toLong()), style = vcrStyle.copy(color = Color.White), fontSize = 20.sp)
         Canvas(
             Modifier.weight(1f).height(30.dp).padding(horizontal = 10.dp)
@@ -374,11 +378,13 @@ private fun SeekBar(act: VideoPlayerActivity) {
             if (d > 0) {
                 if (act.abA >= 0) drawRect(VcrGreen, Offset(size.width * act.abA / d - 2f, y - 10f), Size(4f, 20f))
                 if (act.abB >= 0) drawRect(VcrGreen, Offset(size.width * act.abB / d - 2f, y - 10f), Size(4f, 20f))
+                bms.forEach { b -> drawCircle(Color(0xFF7DF9FF), 6f, Offset(size.width * b / d, y - 12f)) }
+                chs.forEach { c -> drawRect(Color.White.copy(alpha = 0.7f), Offset(size.width * c / d - 1f, y - 5f), Size(2f, 10f)) }
             }
             drawCircle(Color.White, 11f, Offset(size.width * p, y))
         }
         Text(Formats.time(d), style = vcrStyle.copy(color = Color.White), fontSize = 20.sp)
-    }
+    } }
 }
 
 @OptIn(UnstableApi::class)
@@ -387,6 +393,8 @@ private fun SeekBar(act: VideoPlayerActivity) {
 private fun TracksAndMoreSheet(act: VideoPlayerActivity, which: Int, crt: Boolean, onCrt: (Boolean) -> Unit, onDismiss: () -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { act.addSubtitle(it) } }
+    var onlineOpen by remember { mutableStateOf(false) }
+    if (onlineOpen) { OnlineSubsSheet(act) { onlineOpen = false; onDismiss() }; return }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Color(0xF21B1A1F)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 26.dp).heightIn(max = 560.dp)) {
             val v = act.tracksVersion // recompose on track changes
@@ -400,7 +408,10 @@ private fun TracksAndMoreSheet(act: VideoPlayerActivity, which: Int, crt: Boolea
                 2 -> {
                     Header(stringResource(R.string.subtitles))
                     TrackList(act.engine?.subtitleTracks().orEmpty().also { v }) { act.engine?.selectSubtitle(it); onDismiss() }
-                    TextBtn(stringResource(R.string.add_subtitle)) { picker.launch(arrayOf("*/*")) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextBtn(stringResource(R.string.add_subtitle)) { picker.launch(arrayOf("*/*")) }
+                        TextBtn(stringResource(R.string.sub_online)) { onlineOpen = true }
+                    }
                     Spacer(Modifier.height(8.dp))
                     DelayRow(stringResource(R.string.subtitle_delay), act.subDelay, act.engine?.supportsDelay == true) { act.setSubtitleDelay(it) }
                     SubStyle(act)
@@ -412,6 +423,25 @@ private fun TracksAndMoreSheet(act: VideoPlayerActivity, which: Int, crt: Boolea
                         colors = SliderDefaults.colors(thumbColor = Amber, activeTrackColor = Amber))
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
                         listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f).forEach { s -> Chip("×$s", s == act.speed) { sp = s; act.setSpeedValue(s) } }
+                    }
+                    Header(stringResource(R.string.bookmarks))
+                    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                        Chip("＋ ★") { act.addBookmark() }
+                        act.bookmarks.forEach { b ->
+                            Text(
+                                "★ " + Formats.time(b), style = vcrStyle.copy(color = Color(0xFF7DF9FF), shadow = null), fontSize = 18.sp,
+                                modifier = Modifier.padding(horizontal = 4.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.12f))
+                                    .pointerInput(b) { detectTapGestures(onTap = { act.seekTo(b) }, onLongPress = { act.removeBookmark(b) }) }
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                    val chapters = remember(act.tracksVersion, act.engine) { act.engine?.chapters().orEmpty() }
+                    if (chapters.size > 1) {
+                        Header(stringResource(R.string.chapters))
+                        Row(Modifier.horizontalScroll(rememberScrollState())) {
+                            chapters.forEach { (t, n) -> Chip("${Formats.time(t)} · $n") { act.seekTo(t) } }
+                        }
                     }
                     Header(stringResource(R.string.sleep_timer))
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -510,3 +540,64 @@ private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Suppress("unused") private val unusedIcons = listOf(Icons.Default.Repeat, Icons.Default.LockOpen)
+
+@OptIn(UnstableApi::class)
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OnlineSubsSheet(act: VideoPlayerActivity, onDone: () -> Unit) {
+    val item = act.current ?: return
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var query by remember { mutableStateOf(net.iegy.cassette.core.OpenSubs.cleanTitle(item.title)) }
+    var results by remember { mutableStateOf<List<net.iegy.cassette.core.OnlineSub>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    fun run(q: String?) {
+        busy = true; error = null
+        scope.launch {
+            net.iegy.cassette.core.OpenSubs.search(act, item.uri, item.path ?: item.title, q)
+                .onSuccess { results = it }.onFailure { error = it.message }
+            busy = false
+        }
+    }
+    LaunchedEffect(Unit) { run(null) }
+    ModalBottomSheet(onDismissRequest = onDone, containerColor = Color(0xF21B1A1F)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 26.dp).heightIn(max = 560.dp)) {
+            Header(stringResource(R.string.sub_online))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.1f)).padding(10.dp)) {
+                    androidx.compose.foundation.text.BasicTextField(query, { query = it }, singleLine = true,
+                        textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Amber))
+                }
+                Spacer(Modifier.width(8.dp))
+                TextBtn("🔎") { run(query) }
+            }
+            if (busy) Text("◌ …", style = vcrStyle, fontSize = 22.sp, modifier = Modifier.padding(8.dp))
+            error?.let { Text(it, color = Color(0xFFFF6B6B), fontSize = 13.sp) }
+            results?.let { list ->
+                if (list.isEmpty() && !busy) Text(stringResource(R.string.sub_none), color = Color.Gray, fontSize = 13.sp)
+                LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                    items(list, key = { it.fileId }) { r ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                busy = true; error = null
+                                scope.launch {
+                                    net.iegy.cassette.core.OpenSubs.download(act, r)
+                                        .onSuccess { act.addSubtitleFile(it); onDone() }
+                                        .onFailure { error = it.message }
+                                    busy = false
+                                }
+                            }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(r.lang.uppercase(), style = vcrStyle, fontSize = 20.sp, modifier = Modifier.width(44.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(r.release, color = Color.White, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text((if (r.hashMatch) "✓ " + stringResource(R.string.sub_exact) + " · " else "") + "⬇ ${r.downloads}", color = Color.Gray, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

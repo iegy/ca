@@ -55,6 +55,55 @@ class AudioService : MediaSessionService() {
             })
             .build()
         running = true
+        instance = this
+        handler.post(fadeLoop)
+        exo.addListener(widgetListener)
+    }
+
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Fade-in at the start and fade-out at the end of each track, plus the sleep-timer duck. */
+    private val fadeLoop = object : Runnable {
+        override fun run() {
+            val p = session.player
+            if (p.isPlaying) {
+                val f = net.iegy.cassette.core.Prefs.fadeSeconds * 1000L
+                val dur = p.duration
+                val pos = p.currentPosition
+                var v = 1f
+                if (f > 0 && dur > f * 3) {
+                    if (pos < f) v = (pos.toFloat() / f).coerceIn(0.05f, 1f)
+                    else if (dur - pos < f) v = ((dur - pos).toFloat() / f).coerceIn(0f, 1f)
+                }
+                v *= duck
+                if (kotlin.math.abs(p.volume - v) > 0.01f) p.volume = v
+            }
+            handler.postDelayed(this, 80)
+        }
+    }
+
+    private val widgetListener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_METADATA_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                net.iegy.cassette.widget.CassetteWidget.push(this@AudioService, player.mediaMetadata.title?.toString() ?: "",
+                    player.mediaMetadata.artist?.toString() ?: "", player.isPlaying)
+            }
+        }
+    }
+
+    fun currentState(): Triple<String, String, Boolean> {
+        val p = session.player
+        return Triple(p.mediaMetadata.title?.toString() ?: "", p.mediaMetadata.artist?.toString() ?: "", p.isPlaying)
+    }
+
+    /** Called by the widget buttons. */
+    fun command(action: String) {
+        val p = session.player
+        when (action) {
+            ACTION_TOGGLE -> if (p.isPlaying) p.pause() else { if (p.playbackState == Player.STATE_IDLE) p.prepare(); p.play() }
+            ACTION_NEXT -> p.seekToNextMediaItem()
+            ACTION_PREV -> if (p.currentPosition > 4000) p.seekTo(0) else p.seekToPreviousMediaItem()
+        }
     }
 
     /** Controllers strip local configuration; rebuild the playable uri from request metadata. */
@@ -66,11 +115,11 @@ class AudioService : MediaSessionService() {
 
     private fun useEngine(vlcWanted: Boolean) {
         if (vlcWanted) {
-            val v = vlc ?: VlcPlayer(this).also { vlc = it }
+            val v = vlc ?: VlcPlayer(this).also { vlc = it; it.addListener(widgetListener) }
             if (session.player !== v) { exo.stop(); exo.clearMediaItems(); session.player = v }
             engine.value = "VLC"
         } else {
-            if (session.player !== exo) { vlc?.stop(); session.player = exo }
+            if (session.player !== exo) { vlc?.stop(); vlc?.removeListener(widgetListener); session.player = exo }
             engine.value = "EXO"
         }
     }
@@ -86,7 +135,7 @@ class AudioService : MediaSessionService() {
         val shuffle = exo.shuffleModeEnabled
         val speed = exo.playbackParameters
         exo.stop(); exo.clearMediaItems()
-        val v = vlc ?: VlcPlayer(this).also { vlc = it }
+        val v = vlc ?: VlcPlayer(this).also { vlc = it; it.addListener(widgetListener) }
         v.setMediaItems(list, idx, pos)
         v.repeatMode = repeat
         v.shuffleModeEnabled = shuffle
@@ -106,6 +155,9 @@ class AudioService : MediaSessionService() {
 
     override fun onDestroy() {
         running = false
+        instance = null
+        handler.removeCallbacksAndMessages(null)
+        net.iegy.cassette.widget.CassetteWidget.push(this, "", "", false)
         session.release()
         exo.release()
         vlc?.release()
@@ -116,5 +168,11 @@ class AudioService : MediaSessionService() {
     companion object {
         val engine = MutableStateFlow("EXO")
         @Volatile var running = false
+        @Volatile var instance: AudioService? = null
+        /** 0..1 multiplier used by the sleep timer's gentle fade. */
+        @Volatile var duck = 1f
+        const val ACTION_TOGGLE = "net.iegy.cassette.TOGGLE"
+        const val ACTION_NEXT = "net.iegy.cassette.NEXT"
+        const val ACTION_PREV = "net.iegy.cassette.PREV"
     }
 }
