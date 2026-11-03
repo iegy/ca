@@ -173,7 +173,7 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
         val e = engine ?: return
         val pos = e.position
         openCurrent(pos, if (e.name == "VLC") "EXO" else "VLC")
-        osdMessage = "ENGINE → ${engine?.name}"
+        osdMessage = "ENGINE → ${net.iegy.cassette.core.engineLabel(engine?.name)}"
     }
 
     fun next() {
@@ -274,7 +274,7 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
         val e = engine
         if (e != null && e.name == "EXO") {
             // ExoPlayer could not handle it: libVLC almost certainly can.
-            osdMessage = "EXO ✕ → VLC"
+            osdMessage = "Mo1 ✕ → Mo2"
             openCurrent(e.position, "VLC")
         } else errorText = message
     }

@@ -155,7 +155,8 @@ fun Led(on: Boolean, color: Color = Color(0xFFFF8A3D), size: Dp = 12.dp) {
 @Composable
 fun VuMeter(level: Float, label: String, modifier: Modifier = Modifier, face: Color = Color(0xFFF3E3B5)) {
     val needle by animateFloatAsState(level.coerceIn(0f, 1.1f), spring(dampingRatio = 0.55f, stiffness = 260f), label = "vu")
-    Canvas(modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF16161A)).padding(3.dp)) {
+    Box(modifier) {
+    Canvas(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)).background(Color(0xFF16161A)).padding(3.dp)) {
         val w = size.width; val h = size.height
         drawRoundRect(Brush.verticalGradient(listOf(face, face.copy(red = face.red * 0.92f, green = face.green * 0.88f))), cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f))
         val pivot = Offset(w / 2, h * 1.18f)
@@ -175,8 +176,7 @@ fun VuMeter(level: Float, label: String, modifier: Modifier = Modifier, face: Co
         drawLine(Color(0xFF151515), pivot, tip, 2.4f, cap = StrokeCap.Round)
         drawRect(Color(0xFF1A1A1A), Offset(0f, h * 0.84f), Size(w, h * 0.16f))
     }
-    Box(modifier, contentAlignment = Alignment.BottomCenter) {
-        Text(label, color = Color(0xFFDDDDDD), fontSize = 8.sp, fontFamily = RetroFonts.brand, modifier = Modifier.padding(bottom = 0.dp))
+    Text(label, color = Color(0xFFDDDDDD), fontSize = 9.sp, fontFamily = RetroFonts.brand, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp))
     }
 }
 

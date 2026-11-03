@@ -1,8 +1,16 @@
 package net.iegy.cassette.ui.common
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -48,8 +56,8 @@ fun skin(i: Int) = Skins[i.coerceIn(0, Skins.size - 1)]
 
 /** Spine/label colours for the cassette rack. */
 val LabelColors = listOf(
-    Color(0xFFF3E9DA), Color(0xFFF2B391), Color(0xFFC8323B), Color(0xFF1E2A55),
-    Color(0xFF151518), Color(0xFFF7F4EE), Color(0xFFE9C46A), Color(0xFF2A9D8F), Color(0xFF6D597A), Color(0xFFE76F51),
+    Color(0xFFC8323B), Color(0xFF2F5D8C), Color(0xFFE2A72E), Color(0xFF2A8C82), Color(0xFFE76F51),
+    Color(0xFF7A5C99), Color(0xFF3F7D3A), Color(0xFFB5651D), Color(0xFF1F6F8B), Color(0xFFD1495B),
 )
 
 fun labelInk(c: Color): Color = if (c.red * 0.299f + c.green * 0.587f + c.blue * 0.114f > 0.55f) Color(0xFF23202A) else Color(0xFFF6F2EA)
@@ -58,19 +66,62 @@ val VcrGreen = Color(0xFF7CFF6B)
 val VhsBlack = Color(0xFF141416)
 val Paper = Color(0xFFF4EFE6)
 
+/** App chrome colours (the deck itself is coloured by its skin). */
+data class Palette(
+    val dark: Boolean,
+    val bg: Color,        // screen background
+    val bg2: Color,       // secondary background / gradients
+    val surface: Color,   // fields, shelves, cards
+    val chip: Color,      // unselected chips / buttons
+    val line: Color,      // borders
+    val text: Color,
+    val muted: Color,
+    val faint: Color,
+    val accent: Color,    // amber
+    val onAccent: Color,
+    val vcr: Color,       // VCR green (readable on bg)
+    val sheet: Color,
+)
+
+val DarkPalette = Palette(
+    true, Color(0xFF1B1A1F), Color(0xFF131217), Color(0xFF1F1E25), Color(0xFF2E2D34), Color(0xFF3A3842),
+    Color(0xFFF1EEE8), Color(0xFFBDB9C8), Color(0xFF8B8796), Color(0xFFF2A93B), Color(0xFF1B1A1F), Color(0xFF7CFF6B), Color(0xFF1F1E24),
+)
+
+val LightPalette = Palette(
+    false, Color(0xFFF4EFE6), Color(0xFFEAE3D6), Color(0xFFFFFCF6), Color(0xFFE3DACB), Color(0xFFCFC4B2),
+    Color(0xFF26222B), Color(0xFF5E5766), Color(0xFF8D8578), Color(0xFFD98A16), Color(0xFFFFFFFF), Color(0xFF1E7A2C), Color(0xFFFBF7F0),
+)
+
+val LocalPalette = staticCompositionLocalOf { DarkPalette }
+
+/** Shorthand: `P.text`, `P.bg` … inside composables. */
+val P: Palette
+    @Composable @ReadOnlyComposable get() = LocalPalette.current
+
 @Composable
 fun CassetteTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Color(0xFFF2A93B),
-            onPrimary = Color(0xFF1B1A1F),
-            secondary = Color(0xFFC9C7E2),
-            background = Color(0xFF1B1A1F),
-            surface = Color(0xFF242329),
-            surfaceVariant = Color(0xFF2E2D34),
-            onSurface = Color(0xFFF1EEE8),
-            onBackground = Color(0xFFF1EEE8),
-        ),
-        content = content,
+    val ver by net.iegy.cassette.core.Prefs.version.collectAsState()
+    val system = isSystemInDarkTheme()
+    val dark = remember(ver, system) {
+        when (net.iegy.cassette.core.Prefs.theme) { 1 -> true; 2 -> false; else -> system }
+    }
+    val pal = if (dark) DarkPalette else LightPalette
+    val scheme = if (dark) darkColorScheme(
+        primary = pal.accent, onPrimary = pal.onAccent, secondary = Color(0xFFC9C7E2),
+        background = pal.bg, surface = pal.surface, surfaceVariant = pal.chip,
+        onSurface = pal.text, onBackground = pal.text, onSurfaceVariant = pal.muted,
+    ) else lightColorScheme(
+        primary = pal.accent, onPrimary = pal.onAccent, secondary = Color(0xFF6B4A32),
+        background = pal.bg, surface = pal.surface, surfaceVariant = pal.chip,
+        onSurface = pal.text, onBackground = pal.text, onSurfaceVariant = pal.muted,
     )
+    CompositionLocalProvider(LocalPalette provides pal) {
+        MaterialTheme(colorScheme = scheme, content = content)
+    }
 }
+
+/** Physical controls (counters, transport, seek bars) keep left-to-right order in Arabic too. */
+@Composable
+fun Ltr(content: @Composable () -> Unit) =
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr, content = content)

@@ -2,7 +2,7 @@
 <resources>
     <string name="about">ABOUT</string>
     <string name="about_by">Made by Mohammed Hussein</string>
-    <string name="about_engines">Engines: ExoPlayer (Media3) with FFmpeg decoders, and libVLC. Both are open source (Apache 2.0 / LGPL 2.1).</string>
+    <string name="about_engines">Built on open-source media engines.</string>
     <string name="add_subtitle">+ ADD SUBTITLE FILE</string>
     <string name="all">ALL</string>
     <string name="app_name">Cassette</string>
@@ -68,7 +68,7 @@
     <string name="rack_count">%1$d TAPES</string>
     <string name="rack_empty">No music found yet. Allow access to audio files.</string>
     <string name="rack_folders">FOLDERS</string>
-    <string name="rack_hint">TAP OR DRAG A TAPE INTO THE DECK</string>
+    <string name="rack_hint">TAP A TAPE · OR PULL IT SIDEWAYS INTO THE DECK</string>
     <string name="rack_songs">SONGS</string>
     <string name="rack_title">CASSETTE RACK</string>
     <string name="resumed_from">RESUMED %1$s · TAP TO START OVER</string>
@@ -76,7 +76,7 @@
     <string name="set_audio_engine">Audio engine</string>
     <string name="set_auto_pip">Picture-in-picture when leaving the app</string>
     <string name="set_check_update">CHECK FOR UPDATES</string>
-    <string name="set_engine_hint">AUTO picks the best engine per file (ExoPlayer for MP4/WebM/streams, VLC for MKV/AVI/WMV/rare formats) and falls back automatically if one fails.</string>
+    <string name="set_engine_hint">Auto picks the best engine for each file (Mo1 for MP4/WebM/streams, Mo2 for MKV/AVI/WMV and rare formats) and switches automatically if one fails.</string>
     <string name="set_engines">PLAYBACK ENGINES</string>
     <string name="set_hw">Hardware decoding</string>
     <string name="set_language">Language</string>
@@ -114,4 +114,16 @@
     <string name="vcr_osd">VCR on-screen display</string>
     <string name="vhs_title">VIDEO TAPES</string>
     <string name="volume_boost">Volume boost: %1$d%%</string>
+    <string name="set_look">LOOK</string>
+    <string name="set_theme">App theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="set_rack_style">Tape rack labels</string>
+    <string name="rack_classic">Classic paper</string>
+    <string name="rack_colorful">Colourful</string>
+    <string name="engine_auto">Auto</string>
+    <string name="scanning">SCANNING…</string>
+    <string name="scan_no_permission">Media access is not allowed — enable it from app permissions.</string>
+    <string name="scan_done">Done: %1$d audio files · %2$d videos</string>
 </resources>

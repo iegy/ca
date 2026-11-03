@@ -36,11 +36,24 @@ object ArtCache {
             } else {
                 ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
             }
-        }.getOrNull()
+        }.getOrNull() ?: if (videoId >= 0) frameOf(ctx, uri, px) else null
         if (bmp != null) cache.put(key, bmp) else synchronized(misses) { misses += key }
         bmp
     }
 }
+
+/** Fallback for videos the system can't thumbnail (often MKV/AVI): grab a frame ourselves. */
+private fun frameOf(ctx: Context, uri: Uri, px: Int): Bitmap? = runCatching {
+    val r = android.media.MediaMetadataRetriever()
+    try {
+        r.setDataSource(ctx, uri)
+        val dur = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        val at = (dur * 1000 / 10).coerceAtLeast(1_000_000L)
+        val f = if (Build.VERSION.SDK_INT >= 27) r.getScaledFrameAtTime(at, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px * 9 / 16)
+        else r.getFrameAtTime(at)
+        f
+    } finally { runCatching { r.release() } }
+}.getOrNull()
 
 @Composable
 fun rememberArt(uri: Uri?, px: Int = 256, videoId: Long = -1): State<ImageBitmap?> {

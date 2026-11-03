@@ -64,3 +64,6 @@ object Formats {
         return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s) else String.format(Locale.US, "%02d:%02d", m, s)
     }
 }
+
+/** Public names of the two engines. */
+fun engineLabel(internal: String?): String = when (internal) { "EXO" -> "Mo1"; "VLC" -> "Mo2"; else -> internal ?: "" }

@@ -57,6 +57,7 @@ import net.iegy.cassette.playback.AudioFx
 import net.iegy.cassette.playback.PlayerConnection
 import net.iegy.cassette.ui.common.DeckSkin
 import net.iegy.cassette.ui.common.Fader
+import net.iegy.cassette.ui.common.P
 import net.iegy.cassette.ui.common.RetroFonts
 import net.iegy.cassette.ui.common.Skins
 
@@ -67,15 +68,15 @@ fun DeckMenuSheet(sk: DeckSkin, onDismiss: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var tab by remember { mutableIntStateOf(0) }
     val tabs = listOf(R.string.menu_eq, R.string.menu_speed, R.string.menu_timer, R.string.menu_queue, R.string.menu_look)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Color(0xFF1F1E24)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = P.sheet) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 tabs.forEachIndexed { i, r ->
                     val sel = i == tab
                     Text(
                         stringResource(r), fontFamily = RetroFonts.brand, fontSize = 16.sp, letterSpacing = 1.sp,
-                        color = if (sel) Color(0xFF1B1A1F) else Color(0xFFCFCBD8),
-                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (sel) sk.accent else Color(0xFF2E2D34))
+                        color = if (sel) P.bg else P.muted,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (sel) sk.accent else P.chip)
                             .clickable { tab = i }.padding(horizontal = 14.dp, vertical = 6.dp),
                     )
                 }
@@ -104,21 +105,21 @@ private fun EqPanel(sk: DeckSkin) {
     var pre by remember { mutableFloatStateOf(Prefs.eqPreamp) }
     var bass by remember { mutableIntStateOf(Prefs.bassBoost) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.eq_title), color = Color.White, fontFamily = RetroFonts.brand, fontSize = 20.sp, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.eq_title), color = P.text, fontFamily = RetroFonts.brand, fontSize = 20.sp, modifier = Modifier.weight(1f))
         Switch(on, { on = it; saveEq(bands, pre, bass, on) })
     }
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         AudioFx.presets.forEach { (name, g) ->
             Text(
-                name, color = Color(0xFFEDE9F5), fontFamily = RetroFonts.brand, fontSize = 14.sp,
-                modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Color(0xFF34333B))
+                name, color = P.text, fontFamily = RetroFonts.brand, fontSize = 14.sp,
+                modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(P.chip)
                     .clickable { bands = g.copyOf(); on = true; saveEq(bands, pre, bass, true) }.padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
     }
     Row(
-        Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF121116))
-            .border(1.dp, Color(0xFF3A3842), RoundedCornerShape(10.dp)).padding(8.dp),
+        Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(10.dp)).background(P.bg2)
+            .border(1.dp, P.line, RoundedCornerShape(10.dp)).padding(8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         for (i in 0 until 10) {
@@ -129,7 +130,7 @@ private fun EqPanel(sk: DeckSkin) {
                     bands = nb; saveEq(nb, pre, bass, on)
                 }, sk, Modifier.weight(1f).width(30.dp))
                 val f = AudioFx.bands[i]
-                Text(if (f >= 1000) "${(f / 1000).toInt()}k" else f.toInt().toString(), color = Color(0xFFAAA6B5), fontFamily = RetroFonts.vcr, fontSize = 13.sp)
+                Text(if (f >= 1000) "${(f / 1000).toInt()}k" else f.toInt().toString(), color = P.faint, fontFamily = RetroFonts.vcr, fontSize = 13.sp)
             }
         }
     }
@@ -158,8 +159,8 @@ private fun SpeedPanel(sk: DeckSkin) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { v ->
             Text(
-                "×$v", color = Color.White, fontFamily = RetroFonts.vcr, fontSize = 18.sp,
-                modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(if (v == speed) sk.accent.copy(alpha = 0.6f) else Color(0xFF34333B))
+                "×$v", color = P.text, fontFamily = RetroFonts.vcr, fontSize = 18.sp,
+                modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(if (v == speed) sk.accent.copy(alpha = 0.6f) else P.chip)
                     .clickable { speed = v; pitch = 1f; PlayerConnection.setSpeed(v, 1f) }.padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
@@ -173,27 +174,27 @@ private fun TimerPanel(sk: DeckSkin) {
     Text(
         if (st.sleepAt > 0) stringResource(R.string.timer_on, ((st.sleepAt - System.currentTimeMillis()) / 60000 + 1).toInt())
         else stringResource(R.string.timer_off),
-        color = Color.White, fontFamily = RetroFonts.ui, fontSize = 16.sp,
+        color = P.text, fontFamily = RetroFonts.ui, fontSize = 16.sp,
     )
     Spacer(Modifier.height(10.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(0, 10, 15, 30, 45, 60, 90, 120).forEach { m ->
             Text(
-                if (m == 0) "OFF" else "${m}m", color = Color.White, fontFamily = RetroFonts.vcr, fontSize = 20.sp,
-                modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF34333B))
+                if (m == 0) "OFF" else "${m}m", color = P.text, fontFamily = RetroFonts.vcr, fontSize = 20.sp,
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(P.chip)
                     .clickable { PlayerConnection.sleepIn(m) }.padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
     }
     Spacer(Modifier.height(8.dp))
-    Text(stringResource(R.string.timer_note), color = Color(0xFF9A96A6), fontFamily = RetroFonts.ui, fontSize = 13.sp)
+    Text(stringResource(R.string.timer_note), color = P.faint, fontFamily = RetroFonts.ui, fontSize = 13.sp)
 }
 
 @OptIn(UnstableApi::class)
 @Composable
 private fun QueuePanel(sk: DeckSkin) {
     val st by PlayerConnection.state.collectAsState()
-    if (st.queue.isEmpty()) { Text(stringResource(R.string.queue_empty), color = Color(0xFF9A96A6), fontFamily = RetroFonts.ui); return }
+    if (st.queue.isEmpty()) { Text(stringResource(R.string.queue_empty), color = P.faint, fontFamily = RetroFonts.ui); return }
     LazyColumn(Modifier.heightIn(max = 420.dp)) {
         itemsIndexed(st.queue) { i, q ->
             Row(
@@ -204,10 +205,10 @@ private fun QueuePanel(sk: DeckSkin) {
             ) {
                 Text(String.format("%02d", i + 1), color = sk.accent, fontFamily = RetroFonts.vcr, fontSize = 18.sp, modifier = Modifier.width(34.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(q.title, color = Color.White, fontFamily = RetroFonts.ui, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(q.artist, color = Color(0xFF9A96A6), fontFamily = RetroFonts.ui, fontSize = 12.sp, maxLines = 1)
+                    Text(q.title, color = P.text, fontFamily = RetroFonts.ui, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(q.artist, color = P.faint, fontFamily = RetroFonts.ui, fontSize = 12.sp, maxLines = 1)
                 }
-                IconButton(onClick = { PlayerConnection.removeAt(i) }) { Icon(Icons.Default.Close, null, tint = Color(0xFF9A96A6)) }
+                IconButton(onClick = { PlayerConnection.removeAt(i) }) { Icon(Icons.Default.Close, null, tint = P.faint) }
             }
         }
     }
@@ -218,11 +219,11 @@ private fun LookPanel() {
     var sel by remember { mutableIntStateOf(Prefs.deckSkin) }
     var click by remember { mutableStateOf(Prefs.clickSound) }
     var silence by remember { mutableStateOf(Prefs.skipSilence) }
-    Text(stringResource(R.string.look_skin), color = Color.White, fontFamily = RetroFonts.brand, fontSize = 18.sp)
+    Text(stringResource(R.string.look_skin), color = P.text, fontFamily = RetroFonts.brand, fontSize = 18.sp)
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Skins.forEachIndexed { i, s ->
             Column(
-                Modifier.clip(RoundedCornerShape(8.dp)).border(if (i == sel) 3.dp else 1.dp, if (i == sel) s.accent else Color(0xFF3A3842), RoundedCornerShape(8.dp))
+                Modifier.clip(RoundedCornerShape(8.dp)).border(if (i == sel) 3.dp else 1.dp, if (i == sel) s.accent else P.line, RoundedCornerShape(8.dp))
                     .clickable { sel = i; Prefs.deckSkin = i }.padding(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -233,7 +234,7 @@ private fun LookPanel() {
                     drawRect(s.shell, Offset(size.width * 0.14f, size.height * 0.27f), androidx.compose.ui.geometry.Size(size.width * 0.44f, size.height * 0.3f))
                     for (k in 0..3) drawRect(if (k == 0) s.accent else s.key, Offset(size.width * 0.77f, size.height * (0.1f + k * 0.14f)), androidx.compose.ui.geometry.Size(size.width * 0.18f, size.height * 0.09f))
                 }
-                Text("${s.name} ${s.model}", color = Color.White, fontFamily = RetroFonts.brand, fontSize = 12.sp)
+                Text("${s.name} ${s.model}", color = P.text, fontFamily = RetroFonts.brand, fontSize = 12.sp)
             }
         }
     }
@@ -244,7 +245,7 @@ private fun LookPanel() {
 @Composable
 fun ToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onChange(!value) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Color.White, fontFamily = RetroFonts.ui, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Text(label, color = P.text, fontFamily = RetroFonts.ui, fontSize = 15.sp, modifier = Modifier.weight(1f))
         Switch(value, onChange)
     }
 }
@@ -252,10 +253,10 @@ fun ToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 fun LabeledSlider(label: String, value: Float, sk: DeckSkin, onChange: (Float) -> Unit) {
     Column(Modifier.padding(vertical = 4.dp)) {
-        Text(label, color = Color(0xFFDCD8E6), fontFamily = RetroFonts.ui, fontSize = 14.sp)
+        Text(label, color = P.text, fontFamily = RetroFonts.ui, fontSize = 14.sp)
         Slider(
             value.coerceIn(0f, 1f), onChange,
-            colors = SliderDefaults.colors(thumbColor = sk.accent, activeTrackColor = sk.accent, inactiveTrackColor = Color(0xFF3A3842)),
+            colors = SliderDefaults.colors(thumbColor = sk.accent, activeTrackColor = sk.accent, inactiveTrackColor = P.line),
         )
     }
 }

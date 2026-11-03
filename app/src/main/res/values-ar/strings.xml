@@ -2,7 +2,7 @@
 <resources>
     <string name="about">عن التطبيق</string>
     <string name="about_by">من تطوير محمد حسين</string>
-    <string name="about_engines">المحركات: ExoPlayer (Media3) مع مفككات FFmpeg، و libVLC. كلاهما مفتوح المصدر.</string>
+    <string name="about_engines">مبني على محركات ميديا مفتوحة المصدر.</string>
     <string name="add_subtitle">+ إضافة ملف ترجمة</string>
     <string name="all">الكل</string>
     <string name="app_name">كاسيت</string>
@@ -68,7 +68,7 @@
     <string name="rack_count">%1$d شريط</string>
     <string name="rack_empty">لا توجد موسيقى بعد. اسمح بالوصول للملفات الصوتية.</string>
     <string name="rack_folders">مجلدات</string>
-    <string name="rack_hint">اضغط على الشريط أو اسحبه إلى المشغل</string>
+    <string name="rack_hint">اضغط على الشريط · أو اسحبه للجنب ودخّله المشغل</string>
     <string name="rack_songs">أغاني</string>
     <string name="rack_title">رف الشرائط</string>
     <string name="resumed_from">استكمال من %1$s · اضغط للبدء من الأول</string>
@@ -76,7 +76,7 @@
     <string name="set_audio_engine">محرك الصوت</string>
     <string name="set_auto_pip">صورة داخل صورة عند الخروج من التطبيق</string>
     <string name="set_check_update">البحث عن تحديث</string>
-    <string name="set_engine_hint">الوضع التلقائي يختار أفضل محرك لكل ملف (ExoPlayer لـ MP4/WebM/البث، و VLC لـ MKV/AVI/WMV والصيغ النادرة) ويتحول تلقائيًا للمحرك الآخر لو فشل.</string>
+    <string name="set_engine_hint">الوضع التلقائي يختار أفضل محرك لكل ملف (Mo1 لـ MP4/WebM/البث، و Mo2 لـ MKV/AVI/WMV والصيغ النادرة) ويتحول تلقائيًا للمحرك الآخر لو فشل.</string>
     <string name="set_engines">محركات التشغيل</string>
     <string name="set_hw">فك الترميز بالعتاد</string>
     <string name="set_language">اللغة</string>
@@ -114,4 +114,16 @@
     <string name="vcr_osd">شاشة عرض بأسلوب الفيديو القديم</string>
     <string name="vhs_title">شرائط الفيديو</string>
     <string name="volume_boost">تعزيز الصوت: %1$d%%</string>
+    <string name="set_look">المظهر</string>
+    <string name="set_theme">ثيم التطبيق</string>
+    <string name="theme_system">حسب الجهاز</string>
+    <string name="theme_dark">داكن</string>
+    <string name="theme_light">فاتح</string>
+    <string name="set_rack_style">شكل ملصقات الشرائط</string>
+    <string name="rack_classic">ورق كلاسيكي</string>
+    <string name="rack_colorful">ملوّن</string>
+    <string name="engine_auto">تلقائي</string>
+    <string name="scanning">جارٍ الفحص…</string>
+    <string name="scan_no_permission">الوصول للملفات غير مسموح — فعّله من أذونات التطبيق.</string>
+    <string name="scan_done">تم: %1$d ملف صوتي · %2$d فيديو</string>
 </resources>

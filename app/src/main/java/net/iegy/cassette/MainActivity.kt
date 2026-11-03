@@ -67,6 +67,7 @@ import net.iegy.cassette.playback.PlayerConnection
 import net.iegy.cassette.ui.audio.AudioMode
 import net.iegy.cassette.ui.common.CassetteTheme
 import net.iegy.cassette.ui.common.Clicker
+import net.iegy.cassette.ui.common.P
 import net.iegy.cassette.ui.common.RetroFonts
 import net.iegy.cassette.ui.net.NetworkScreen
 import net.iegy.cassette.ui.settings.SettingsScreen
@@ -142,7 +143,7 @@ private fun MainScreen() {
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF1B1A1F))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(P.bg)) {
         val wide = maxWidth >= 600.dp
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             ModeBar(tab) { tab = it; Prefs.lastTab = it; Clicker.click() }
@@ -178,22 +179,26 @@ private fun MainScreen() {
 private fun ModeBar(tab: Int, onTab: (Int) -> Unit) {
     val labels = listOf(stringResource(R.string.mode_audio), stringResource(R.string.mode_video), stringResource(R.string.mode_net))
     val pos by animateFloatAsState(tab.coerceAtMost(2).toFloat(), label = "switch")
-    Row(Modifier.fillMaxWidth().background(Color(0xFF121116)).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("◉ CASSETTE", color = Color(0xFFF2A93B), fontFamily = RetroFonts.brand, fontSize = 18.sp, letterSpacing = 2.sp)
-        Box(Modifier.weight(1f).padding(horizontal = 10.dp).height(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF26252C))) {
+    Row(Modifier.fillMaxWidth().background(P.bg2).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("◉ CASSETTE", color = P.accent, fontFamily = RetroFonts.brand, fontSize = 18.sp, letterSpacing = 2.sp)
+        val acc = P.accent
+        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        Box(Modifier.weight(1f).padding(horizontal = 10.dp).height(34.dp).clip(RoundedCornerShape(8.dp)).background(P.chip)) {
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width / 3
-                if (tab <= 2) drawRoundRect(Color(0xFFF2A93B), Offset(w * pos + 3f, 3f), Size(w - 6f, size.height - 6f), CornerRadius(14f))
+                // Row children are mirrored in Arabic, so the highlight must be too.
+                val x = if (rtl) size.width - w * (pos + 1) else w * pos
+                if (tab <= 2) drawRoundRect(acc, Offset(x + 3f, 3f), Size(w - 6f, size.height - 6f), CornerRadius(14f))
             }
             Row(Modifier.fillMaxSize()) {
                 labels.forEachIndexed { i, l ->
                     Box(Modifier.weight(1f).fillMaxSize().clickable { onTab(i) }, contentAlignment = Alignment.Center) {
-                        Text(l, fontFamily = RetroFonts.brand, fontSize = 15.sp, letterSpacing = 2.sp, color = if (i == tab) Color(0xFF1B1A1F) else Color(0xFFCFCBD8))
+                        Text(l, fontFamily = RetroFonts.brand, fontSize = 15.sp, letterSpacing = 2.sp, color = if (i == tab) P.onAccent else P.muted)
                     }
                 }
             }
         }
         CastButton(Modifier.size(40.dp))
-        IconButton(onClick = { onTab(3) }) { Icon(Icons.Default.Settings, null, tint = if (tab == 3) Color(0xFFF2A93B) else Color(0xFFCFCBD8)) }
+        IconButton(onClick = { onTab(3) }) { Icon(Icons.Default.Settings, null, tint = if (tab == 3) P.accent else P.muted) }
     }
 }

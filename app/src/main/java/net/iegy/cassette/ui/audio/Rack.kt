@@ -4,12 +4,19 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.ui.input.pointer.positionChange
+import net.iegy.cassette.core.Prefs
+import net.iegy.cassette.ui.common.P
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -76,6 +83,9 @@ enum class RackTab(val res: Int) { ALBUMS(R.string.rack_albums), SONGS(R.string.
 
 private fun colorFor(seed: Long) = LabelColors[((seed % LabelColors.size + LabelColors.size) % LabelColors.size).toInt()]
 
+private fun known(s: String) = s.isNotBlank() && s != "—" && !s.equals("<unknown>", true)
+private fun join(artist: String, title: String) = if (known(artist) && !artist.equals(title, true)) "$artist — $title" else title
+
 fun buildTapes(tab: RackTab, all: List<Track>, query: String): List<Tape> {
     val q = query.trim().lowercase()
     val list = if (q.isEmpty()) all else all.filter {
@@ -83,10 +93,10 @@ fun buildTapes(tab: RackTab, all: List<Track>, query: String): List<Tape> {
     }
     return when (tab) {
         RackTab.ALBUMS -> MediaRepository.albums(list).map {
-            Tape("al${it.id}", "${it.artist} — ${it.title}", "${it.tracks.size} ♪", it.tracks, 0, colorFor(it.id), it.artUri)
+            Tape("al${it.id}", join(it.artist, it.title), "${it.tracks.size} ♪", it.tracks, 0, colorFor(it.id), it.artUri)
         }
         RackTab.SONGS -> list.mapIndexed { i, t ->
-            Tape("s${t.id}", "${t.artist} — ${t.title}", t.album, list, i, colorFor(t.albumId), android.net.Uri.parse("content://media/external/audio/albumart/${t.albumId}"))
+            Tape("s${t.id}", join(t.artist, t.title), t.album, list, i, colorFor(t.albumId), android.net.Uri.parse("content://media/external/audio/albumart/${t.albumId}"))
         }
         RackTab.ARTISTS -> list.groupBy { it.artist }.toSortedMap(String.CASE_INSENSITIVE_ORDER).map { (a, t) ->
             Tape("ar$a", a, "${t.size} ♪", t.sortedBy { it.album + it.trackNo }, 0, colorFor(a.hashCode().toLong()), null)
@@ -112,27 +122,29 @@ fun RackPane(
     var searching by remember { mutableStateOf(false) }
     val tapes = remember(tracks, tab, query) { buildTapes(tab, tracks, query) }
     val listState = rememberLazyListState()
+    val ver by Prefs.version.collectAsState()
+    val classic = remember(ver) { Prefs.rackStyle == 0 }
 
     Column(
-        modifier.background(Brush.verticalGradient(listOf(Color(0xFF2B2A31), Color(0xFF1B1A20))))
+        modifier.background(Brush.verticalGradient(listOf(P.bg, P.bg2)))
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.rack_title), color = Color(0xFFCFCBD8), fontFamily = RetroFonts.brand, fontSize = 20.sp, letterSpacing = 2.sp)
+            Text(stringResource(R.string.rack_title), color = P.text, fontFamily = RetroFonts.brand, fontSize = 20.sp, letterSpacing = 2.sp)
             Spacer(Modifier.weight(1f))
-            Text(stringResource(R.string.rack_count, tapes.size), color = Color(0xFF8B8796), fontFamily = RetroFonts.brand, fontSize = 13.sp)
+            Text(stringResource(R.string.rack_count, tapes.size), color = P.muted, fontFamily = RetroFonts.brand, fontSize = 13.sp)
             IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
-                Icon(if (searching) Icons.Default.Close else Icons.Default.Search, null, tint = Color(0xFFCFCBD8))
+                Icon(if (searching) Icons.Default.Close else Icons.Default.Search, null, tint = P.text)
             }
-            if (onClose != null) IconButton(onClick = onClose) { Icon(Icons.Default.Close, null, tint = Color(0xFFCFCBD8)) }
+            if (onClose != null) IconButton(onClick = onClose) { Icon(Icons.Default.Close, null, tint = P.text) }
         }
         if (searching) {
             BasicTextField(
                 query, { query = it }, singleLine = true,
-                textStyle = TextStyle(color = Color.White, fontSize = 16.sp, fontFamily = RetroFonts.ui),
+                textStyle = TextStyle(color = P.text, fontSize = 16.sp, fontFamily = RetroFonts.ui),
                 cursorBrush = SolidColor(Color(0xFFF2A93B)),
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF111015)).padding(10.dp),
+                    .background(P.surface).padding(10.dp),
             )
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -140,31 +152,32 @@ fun RackPane(
                 val sel = t == tab
                 Text(
                     stringResource(t.res), fontFamily = RetroFonts.brand, fontSize = 14.sp, letterSpacing = 1.sp,
-                    color = if (sel) Color(0xFF1B1A1F) else Color(0xFFBDB9C8),
+                    color = if (sel) P.onAccent else P.muted,
                     modifier = Modifier.clip(RoundedCornerShape(5.dp))
-                        .background(if (sel) Color(0xFFF2A93B) else Color(0xFF36343D))
+                        .background(if (sel) P.accent else P.chip)
                         .clickable { tab = t }.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
         }
         // Rack shelf.
         Box(
-            Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF121116))
-                .border(2.dp, Color(0xFF3A3842), RoundedCornerShape(10.dp)).padding(6.dp)
+            Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .background(if (P.dark) Color(0xFF121116) else Color(0xFF6B4A32))
+                .border(2.dp, if (P.dark) Color(0xFF3A3842) else Color(0xFF4A3121), RoundedCornerShape(10.dp)).padding(6.dp)
         ) {
             if (tapes.isEmpty()) {
-                Text(stringResource(R.string.rack_empty), color = Color(0xFF8B8796), fontFamily = RetroFonts.ui, modifier = Modifier.align(Alignment.Center).padding(20.dp))
+                Text(stringResource(R.string.rack_empty), color = if (P.dark) P.muted else Color(0xFFEFE5CF), fontFamily = RetroFonts.ui, modifier = Modifier.align(Alignment.Center).padding(20.dp))
             }
             LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 items(tapes, key = { it.key }) { tape ->
-                    TapeSpine(tape, onInsert, onDragStart, onDrag, onDragEnd)
+                    TapeSpine(tape, classic, onInsert, onDragStart, onDrag, onDragEnd)
                 }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Screw(size = 12.dp)
             Text(
-                stringResource(R.string.rack_hint), color = Color(0xFFF2A93B), fontFamily = RetroFonts.brand, fontSize = 12.sp,
+                stringResource(R.string.rack_hint), color = P.accent, fontFamily = RetroFonts.brand, fontSize = 12.sp,
                 letterSpacing = 1.sp, modifier = Modifier.padding(horizontal = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -174,6 +187,7 @@ fun RackPane(
 @Composable
 private fun TapeSpine(
     tape: Tape,
+    classic: Boolean,
     onInsert: (Tape) -> Unit,
     onDragStart: (Tape, Offset) -> Unit,
     onDrag: (Offset) -> Unit,
@@ -181,34 +195,47 @@ private fun TapeSpine(
 ) {
     var origin by remember { mutableStateOf(Offset.Zero) }
     val art by rememberArt(tape.art, 96)
-    val ink = labelInk(tape.color)
+    val paper = Color(0xFFF4EDE0)
+    val bg = if (classic) paper else tape.color
+    val ink = labelInk(bg)
     Row(
         Modifier.fillMaxWidth().height(50.dp)
             .onGloballyPositioned { origin = it.boundsInRoot().topLeft }
             .shadow(3.dp, RoundedCornerShape(4.dp))
             .clip(RoundedCornerShape(4.dp))
-            .background(Brush.verticalGradient(listOf(tape.color, tape.color.copy(alpha = 0.92f))))
+            .background(bg)
+            // Pull a tape sideways out of the rack to drag it; vertical moves keep scrolling the shelf.
             .pointerInput(tape.key) {
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { onDragStart(tape, origin + it) },
-                    onDrag = { change, amount -> change.consume(); onDrag(amount) },
-                    onDragEnd = onDragEnd,
-                    onDragCancel = onDragEnd,
-                )
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var start: Offset? = null
+                    val pulled = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                        change.consume(); start = change.position
+                    }
+                    if (pulled != null) {
+                        onDragStart(tape, origin + (start ?: pulled.position))
+                        val ok = drag(pulled.id) { change -> onDrag(change.positionChange()); change.consume() }
+                        onDragEnd()
+                        @Suppress("UNUSED_VARIABLE") val unused = ok
+                    }
+                }
             }
-            .clickable { onInsert(tape) }
-            .padding(horizontal = 8.dp),
+            .clickable { onInsert(tape) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(3.dp)).background(ink.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+        // Colour band (the J-card stripe).
+        Box(Modifier.width(if (classic) 10.dp else 0.dp).fillMaxHeight().background(tape.color))
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(3.dp)).background(ink.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
             art?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
-                ?: Text("♫", color = ink.copy(alpha = 0.6f), fontSize = 16.sp)
+                ?: Text("♫", color = if (classic) tape.color else ink.copy(alpha = 0.6f), fontSize = 16.sp)
         }
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Text(tape.title, color = ink, fontFamily = handFont(tape.title), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(tape.subtitle.take(14), color = ink.copy(alpha = 0.6f), fontFamily = RetroFonts.brand, fontSize = 11.sp, maxLines = 1)
-        Spacer(Modifier.width(4.dp))
-        Text("C-60", color = ink.copy(alpha = 0.45f), fontFamily = RetroFonts.brand, fontSize = 10.sp)
+        Spacer(Modifier.width(6.dp))
+        Box(Modifier.width(if (classic) 4.dp else 0.dp).fillMaxHeight().background(tape.color.copy(alpha = 0.6f)))
+        Spacer(Modifier.width(if (classic) 0.dp else 8.dp))
     }
 }

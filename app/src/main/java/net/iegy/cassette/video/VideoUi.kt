@@ -294,7 +294,7 @@ private fun Controls(act: VideoPlayerActivity, crt: Boolean, onCrt: (Boolean) ->
                     modifier = Modifier.weight(1f).basicMarqueeSafe(),
                 )
                 Text(
-                    act.engine?.name ?: "", style = vcrStyle, fontSize = 18.sp,
+                    net.iegy.cassette.core.engineLabel(act.engine?.name), style = vcrStyle, fontSize = 18.sp,
                     modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = 0.5f)).clickable { act.switchEngine() }.padding(horizontal = 8.dp),
                 )
                 CastButton(Modifier.size(44.dp))
@@ -431,7 +431,7 @@ private fun TracksAndMoreSheet(act: VideoPlayerActivity, which: Int, crt: Boolea
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextBtn(stringResource(R.string.play_as_audio)) { act.playAsAudio() }
-                        TextBtn(stringResource(R.string.switch_engine, if (act.engine?.name == "VLC") "EXO" else "VLC")) { act.switchEngine(); onDismiss() }
+                        TextBtn(stringResource(R.string.switch_engine, if (act.engine?.name == "VLC") "Mo1" else "Mo2")) { act.switchEngine(); onDismiss() }
                         TextBtn(stringResource(R.string.cast)) { act.castNow(); onDismiss() }
                     }
                 }
@@ -459,7 +459,7 @@ private fun TrackList(list: List<TrackOption>, onPick: (String) -> Unit) {
 @Composable
 private fun DelayRow(label: String, value: Long, supported: Boolean, onSet: (Long) -> Unit) {
     Column {
-        Text(label + if (!supported) "  (VLC)" else "", color = Color.White, fontFamily = RetroFonts.ui, fontSize = 14.sp)
+        Text(label + if (!supported) "  (Mo2)" else "", color = Color.White, fontFamily = RetroFonts.ui, fontSize = 14.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Chip("−0.5s") { onSet(value - 500) }
             Chip("−0.1s") { onSet(value - 100) }

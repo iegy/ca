@@ -57,6 +57,7 @@ import net.iegy.cassette.core.Formats
 import net.iegy.cassette.core.MediaRepository
 import net.iegy.cassette.core.Prefs
 import net.iegy.cassette.core.Video
+import net.iegy.cassette.ui.common.P
 import net.iegy.cassette.ui.common.RetroFonts
 import net.iegy.cassette.ui.common.VcrGreen
 import net.iegy.cassette.ui.common.handFont
@@ -94,21 +95,21 @@ fun VhsLibrary(wide: Boolean) {
         VideoQueue.open(ctx, from.map { it.toItem() }, from.indexOf(v))
     }
 
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15141A), Color(0xFF0C0C0F))))) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(P.bg, P.bg2)))) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.vhs_title), color = Color.White, fontFamily = RetroFonts.brand, fontSize = 28.sp, letterSpacing = 4.sp)
-                Text("SP ▶ ${list.size} TAPES", color = VcrGreen, fontFamily = RetroFonts.vcr, fontSize = 18.sp)
+                Text(stringResource(R.string.vhs_title), color = P.text, fontFamily = RetroFonts.brand, fontSize = 28.sp, letterSpacing = 4.sp)
+                Text("SP ▶ ${list.size} TAPES", color = P.vcr, fontFamily = RetroFonts.vcr, fontSize = 18.sp)
             }
             IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
-                Icon(if (searching) Icons.Default.Close else Icons.Default.Search, null, tint = Color.White)
+                Icon(if (searching) Icons.Default.Close else Icons.Default.Search, null, tint = P.text)
             }
         }
         if (searching) {
             BasicTextField(
                 query, { query = it }, singleLine = true,
-                textStyle = TextStyle(color = Color.White, fontSize = 16.sp, fontFamily = RetroFonts.ui), cursorBrush = SolidColor(VcrGreen),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1F1E25)).padding(10.dp),
+                textStyle = TextStyle(color = P.text, fontSize = 16.sp, fontFamily = RetroFonts.ui), cursorBrush = SolidColor(VcrGreen),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).clip(RoundedCornerShape(8.dp)).background(P.surface).padding(10.dp),
             )
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -134,7 +135,7 @@ fun VhsLibrary(wide: Boolean) {
             if (continueList.isNotEmpty() && folder == null && query.isBlank()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
-                        Text(stringResource(R.string.continue_watching), color = Color(0xFFF2A93B), fontFamily = RetroFonts.brand, fontSize = 18.sp, letterSpacing = 2.sp)
+                        Text(stringResource(R.string.continue_watching), color = P.accent, fontFamily = RetroFonts.brand, fontSize = 18.sp, letterSpacing = 2.sp)
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             continueList.forEach { v -> Box(Modifier.width(180.dp)) { VhsCard(v) { open(v, continueList) } } }
                         }
@@ -150,8 +151,8 @@ fun VhsLibrary(wide: Boolean) {
 private fun Pill(text: String, on: Boolean, small: Boolean = false, onClick: () -> Unit) {
     Text(
         text, fontFamily = RetroFonts.brand, fontSize = if (small) 12.sp else 14.sp, letterSpacing = 1.sp, maxLines = 1,
-        color = if (on) Color(0xFF111111) else Color(0xFFCFCBD8),
-        modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(if (on) VcrGreen else Color(0xFF26252C))
+        color = if (on) Color(0xFF111111) else P.muted,
+        modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(if (on) VcrGreen else P.chip)
             .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = if (small) 2.dp else 4.dp),
     )
 }

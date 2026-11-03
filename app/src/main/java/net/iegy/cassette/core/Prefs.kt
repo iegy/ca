@@ -14,9 +14,12 @@ object Prefs {
     /** Bumps whenever any setting changes, so Compose can recompose. */
     val version: StateFlow<Int> = _version
 
+    // Kept in a field: SharedPreferences only holds listeners weakly.
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> _version.value++ }
+
     fun init(ctx: Context) {
         sp = ctx.getSharedPreferences("cassette", Context.MODE_PRIVATE)
-        sp.registerOnSharedPreferenceChangeListener { _, _ -> _version.value++ }
+        sp.registerOnSharedPreferenceChangeListener(listener)
     }
 
     private fun b(k: String, d: Boolean) = sp.getBoolean(k, d)
@@ -55,6 +58,10 @@ object Prefs {
         set(v) = put { putString("eq", v.joinToString(",")) }
     var eqPreamp: Float get() = f("eq_pre", 0f); set(v) = put { putFloat("eq_pre", v) }
     var bassBoost: Int get() = i("bass", 0); set(v) = put { putInt("bass", v) }
+    /** 0 = follow system, 1 = dark, 2 = light. */
+    var theme: Int get() = i("theme", 0); set(v) = put { putInt("theme", v) }
+    /** 0 = classic paper J-cards with a colour band, 1 = fully coloured spines. */
+    var rackStyle: Int get() = i("rack_style", 0); set(v) = put { putInt("rack_style", v) }
     var lastTab: Int get() = i("tab", 0); set(v) = put { putInt("tab", v) }
     var lastUpdateCheck: Long get() = sp.getLong("upd_check", 0); set(v) = put { putLong("upd_check", v) }
 

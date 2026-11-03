@@ -63,12 +63,12 @@ import net.iegy.cassette.core.Formats
 import net.iegy.cassette.core.Playable
 import net.iegy.cassette.core.Prefs
 import net.iegy.cassette.playback.PlayerConnection
+import net.iegy.cassette.ui.common.P
 import net.iegy.cassette.ui.common.RetroFonts
 import net.iegy.cassette.ui.common.VcrGreen
 import net.iegy.cassette.video.VideoItem
 import net.iegy.cassette.video.VideoQueue
 
-private val Amber = Color(0xFFF2A93B)
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -115,10 +115,10 @@ fun NetworkScreen() {
     channels?.let { list ->
         val groups = remember(list) { list.map { it.group }.filter { it.isNotBlank() }.distinct() }
         val shown = list.filter { group == null || it.group == group }
-        Column(Modifier.fillMaxSize().background(Color(0xFF111015))) {
+        Column(Modifier.fillMaxSize().background(P.bg)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { channels = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White) }
-                Text("IPTV · ${shown.size}", color = VcrGreen, fontFamily = RetroFonts.vcr, fontSize = 24.sp)
+                IconButton(onClick = { channels = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = P.text) }
+                Text("IPTV · ${shown.size}", color = P.vcr, fontFamily = RetroFonts.vcr, fontSize = 24.sp)
             }
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Pill(stringResource(R.string.all), group == null) { group = null }
@@ -136,9 +136,9 @@ fun NetworkScreen() {
         return
     }
 
-    LazyColumn(Modifier.fillMaxSize().background(Color(0xFF111015)).padding(horizontal = 14.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(P.bg).padding(horizontal = 14.dp)) {
         item {
-            Text(stringResource(R.string.net_title), color = Color.White, fontFamily = RetroFonts.brand, fontSize = 28.sp, letterSpacing = 4.sp, modifier = Modifier.padding(top = 10.dp))
+            Text(stringResource(R.string.net_title), color = P.text, fontFamily = RetroFonts.brand, fontSize = 28.sp, letterSpacing = 4.sp, modifier = Modifier.padding(top = 10.dp))
             Section(stringResource(R.string.net_stream))
             Field(url, { url = it }, "https://…/stream.m3u8  ·  rtsp://  ·  rtmp://")
             Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -158,7 +158,7 @@ fun NetworkScreen() {
         }
         item {
             Section(stringResource(R.string.net_lan))
-            Text(stringResource(R.string.net_lan_hint), color = Color(0xFF9A96A6), fontFamily = RetroFonts.ui, fontSize = 13.sp)
+            Text(stringResource(R.string.net_lan_hint), color = P.faint, fontFamily = RetroFonts.ui, fontSize = 13.sp)
             Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn(stringResource(R.string.net_scan)) { lanActive = true; browser.discover() }
             }
@@ -180,12 +180,12 @@ fun NetworkScreen() {
         if (lanActive) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                    if (path.isNotEmpty()) IconButton(onClick = { browser.up() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White) }
+                    if (path.isNotEmpty()) IconButton(onClick = { browser.up() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = P.text) }
                     Text(
                         if (path.isEmpty()) "LAN" else path.joinToString(" › ") { it.name },
-                        color = VcrGreen, fontFamily = RetroFonts.vcr, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = P.vcr, fontFamily = RetroFonts.vcr, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                    if (loading) Text("  ◌", color = VcrGreen, fontFamily = RetroFonts.vcr, fontSize = 20.sp)
+                    if (loading) Text("  ◌", color = P.vcr, fontFamily = RetroFonts.vcr, fontSize = 20.sp)
                 }
                 if (!loading && entries.isEmpty()) Text(stringResource(R.string.net_nothing), color = Color.Gray, fontFamily = RetroFonts.ui, fontSize = 13.sp)
             }
@@ -226,21 +226,21 @@ fun NetworkScreen() {
 }
 
 @Composable
-private fun Section(t: String) = Text(t, color = Amber, fontFamily = RetroFonts.brand, fontSize = 18.sp, letterSpacing = 2.sp, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+private fun Section(t: String) = Text(t, color = P.accent, fontFamily = RetroFonts.brand, fontSize = 18.sp, letterSpacing = 2.sp, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
 
 @Composable
-private fun Field(v: String, on: (String) -> Unit, hint: String) {
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF1F1E25)).padding(12.dp)) {
-        if (v.isEmpty()) Text(hint, color = Color(0xFF6F6B7A), fontSize = 13.sp, maxLines = 1)
-        BasicTextField(v, on, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(Amber), modifier = Modifier.fillMaxWidth())
+private fun Field(v: String, on: (String) -> Unit, hint: String) = net.iegy.cassette.ui.common.Ltr {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(P.surface).padding(12.dp)) {
+        if (v.isEmpty()) Text(hint, color = P.faint, fontSize = 13.sp, maxLines = 1)
+        BasicTextField(v, on, singleLine = true, textStyle = TextStyle(color = P.text, fontSize = 15.sp), cursorBrush = SolidColor(P.accent), modifier = Modifier.fillMaxWidth())
     }
 }
 
 @Composable
 private fun Btn(t: String, onClick: () -> Unit) {
     Text(
-        t, color = Color(0xFF1B1A1F), fontFamily = RetroFonts.brand, fontSize = 16.sp, letterSpacing = 1.sp,
-        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Amber).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
+        t, color = P.bg, fontFamily = RetroFonts.brand, fontSize = 16.sp, letterSpacing = 1.sp,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(P.accent).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
     )
 }
 
@@ -248,8 +248,8 @@ private fun Btn(t: String, onClick: () -> Unit) {
 private fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
     Text(
         text, fontFamily = RetroFonts.brand, fontSize = 14.sp, maxLines = 1,
-        color = if (on) Color.Black else Color(0xFFCFCBD8),
-        modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(if (on) VcrGreen else Color(0xFF26252C)).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 4.dp),
+        color = if (on) Color.Black else P.muted,
+        modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(if (on) VcrGreen else P.chip).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }
 
@@ -259,12 +259,12 @@ private fun Entry(icon: ImageVector, title: String, sub: String, onRemove: (() -
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = Amber)
+        Icon(icon, null, tint = P.accent)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, fontFamily = RetroFonts.ui, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (sub.isNotEmpty() && sub != title) Text(sub, color = Color(0xFF8B8796), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = P.text, fontFamily = RetroFonts.ui, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotEmpty() && sub != title) Text(sub, color = P.faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (onRemove != null) IconButton(onClick = onRemove) { Icon(Icons.Default.Close, null, tint = Color(0xFF6F6B7A)) }
+        if (onRemove != null) IconButton(onClick = onRemove) { Icon(Icons.Default.Close, null, tint = P.faint) }
     }
 }

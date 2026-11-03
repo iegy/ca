@@ -91,6 +91,8 @@ import net.iegy.cassette.ui.common.DeckSkin
 import net.iegy.cassette.ui.common.Fader
 import net.iegy.cassette.ui.common.LabelColors
 import net.iegy.cassette.ui.common.LcdStrip
+import net.iegy.cassette.ui.common.Ltr
+import net.iegy.cassette.core.engineLabel
 import net.iegy.cassette.ui.common.Led
 import net.iegy.cassette.ui.common.MechKey
 import net.iegy.cassette.ui.common.MoRobot
@@ -117,13 +119,15 @@ fun AudioMode(wide: Boolean) {
     val ver by Prefs.version.collectAsState()
     val sk = remember(ver) { skin(Prefs.deckSkin) }
     var rackOpen by remember { mutableStateOf(false) }
-    var deckBounds by remember { mutableStateOf(Rect.Zero) }
+    var bayBounds by remember { mutableStateOf(Rect.Zero) }
     var rootPos by remember { mutableStateOf(Offset.Zero) }
     var dragTape by remember { mutableStateOf<Tape?>(null) }
     var dragPos by remember { mutableStateOf(Offset.Zero) }
     var insertKey by remember { mutableIntStateOf(0) }
     var currentTape by remember { mutableStateOf<Tape?>(null) }
     val density = LocalDensity.current
+    val slack = with(density) { 36.dp.toPx() }
+    val hovering = dragTape != null && bayBounds.inflate(slack).contains(dragPos)
 
     val insert: (Tape) -> Unit = { t ->
         currentTape = t
@@ -132,12 +136,13 @@ fun AudioMode(wide: Boolean) {
         PlayerConnection.play(ctx, t.toPlayables(), t.start)
         rackOpen = false
     }
-    val dragStart: (Tape, Offset) -> Unit = { t, p -> dragTape = t; dragPos = p }
+    val dragStart: (Tape, Offset) -> Unit = { t, p -> dragTape = t; dragPos = p; Clicker.click() }
     val dragMove: (Offset) -> Unit = { dragPos += it }
     val dragEnd: () -> Unit = {
         val t = dragTape
-        if (t != null && deckBounds.contains(dragPos)) insert(t)
+        val drop = t != null && bayBounds.inflate(slack).contains(dragPos)
         dragTape = null
+        if (drop) insert(t!!)
     }
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { rootPos = it.positionInRoot() }) {
@@ -146,18 +151,18 @@ fun AudioMode(wide: Boolean) {
                 RackPane(Modifier.weight(1f).fillMaxHeight(), insert, dragStart, dragMove, dragEnd)
                 Box(Modifier.width(3.dp).fillMaxHeight().background(Color.Black))
                 Deck(
-                    Modifier.weight(1.1f).fillMaxHeight().onGloballyPositioned { deckBounds = it.boundsInRoot() },
+                    Modifier.weight(1.1f).fillMaxHeight(),
                     sk, wide = true, insertKey = insertKey, tape = currentTape, onOpenRack = {},
-                    dropHighlight = dragTape != null,
+                    dropHighlight = hovering, onBay = { bayBounds = it },
                 )
             }
         } else {
             Deck(
-                Modifier.fillMaxSize().onGloballyPositioned { deckBounds = it.boundsInRoot() },
+                Modifier.fillMaxSize(),
                 sk, wide = false, insertKey = insertKey, tape = currentTape, onOpenRack = { rackOpen = true },
-                dropHighlight = dragTape != null,
+                dropHighlight = hovering, onBay = { bayBounds = it },
             )
-            AnimatedVisibility(rackOpen, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(rackOpen && dragTape == null, enter = fadeIn(), exit = fadeOut()) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).pointerInput(Unit) { detectTapGestures { rackOpen = false } })
             }
             AnimatedVisibility(
@@ -165,19 +170,26 @@ fun AudioMode(wide: Boolean) {
                 enter = slideInHorizontally { -it },
                 exit = slideOutHorizontally { -it },
             ) {
+                // While a tape is being dragged the rack turns see-through so the whole deck is a drop target.
                 RackPane(
-                    Modifier.fillMaxHeight().fillMaxWidth(0.86f),
-                    insert, dragStart, dragMove,
-                    { val t = dragTape; if (t != null && dragPos.x > deckBounds.right - deckBounds.width * 0.16f) insert(t); dragTape = null },
+                    Modifier.fillMaxHeight().fillMaxWidth(0.86f).graphicsLayer { alpha = if (dragTape != null) 0.1f else 1f },
+                    insert, dragStart, dragMove, dragEnd,
                     onClose = { rackOpen = false },
                 )
             }
         }
         dragTape?.let { t ->
             val w = with(density) { 150.dp.toPx() }
+            val h = with(density) { 95.dp.toPx() }
             CassetteTape(
-                Modifier.offset { IntOffset((dragPos.x - rootPos.x - w / 2).toInt(), (dragPos.y - rootPos.y - w * 0.32f).toInt()) }
-                    .size(150.dp, 95.dp).graphicsLayer { rotationZ = -6f; alpha = 0.95f },
+                Modifier.offset { IntOffset((dragPos.x - rootPos.x - w / 2).toInt(), (dragPos.y - rootPos.y - h / 2).toInt()) }
+                    .size(150.dp, 95.dp).graphicsLayer {
+                        val k = if (hovering) 1.12f else 1f
+                        scaleX = k; scaleY = k
+                        rotationZ = if (hovering) 0f else -6f
+                        alpha = 0.95f
+                        shadowElevation = 18f
+                    },
                 shell = Color(0xFFF1EEE8), label = t.color, title = t.title,
             )
         }
@@ -194,6 +206,7 @@ fun Deck(
     tape: Tape?,
     onOpenRack: () -> Unit,
     dropHighlight: Boolean,
+    onBay: (Rect) -> Unit,
 ) {
     val st by PlayerConnection.state.collectAsState()
     val engine by AudioService.engine.collectAsState()
@@ -238,7 +251,7 @@ fun Deck(
     val title = st.title.ifEmpty { tape?.title ?: "" }
     val labelColor = tape?.color ?: LabelColors[(abs(st.album.hashCode()) % LabelColors.size)]
 
-    Row(modifier.background(Brush.verticalGradient(listOf(sk.body, sk.bodyDark)))) {
+    Ltr { Row(modifier.background(Brush.verticalGradient(listOf(sk.body, sk.bodyDark)))) {
         // ── Main body ──
         Column(Modifier.weight(1f).fillMaxHeight().padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -251,9 +264,9 @@ fun Deck(
             Spacer(Modifier.height(10.dp))
             // Cassette bay.
             BoxWithConstraints(
-                Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { onBay(it.boundsInRoot()) }.clip(RoundedCornerShape(14.dp))
                     .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.35f))))
-                    .border(if (dropHighlight) 3.dp else 2.dp, if (dropHighlight) sk.accent else Color.Black.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
+                    .border(if (dropHighlight) 4.dp else 2.dp, if (dropHighlight) sk.accent else Color.Black.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
                     .padding(10.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -349,7 +362,7 @@ fun Deck(
             SystemVolumeFader(sk, Modifier.weight(1f).width(48.dp).padding(vertical = 8.dp))
             RoundKey(sk.accent, stringResource(R.string.key_menu)) { menu = true }
         }
-    }
+    } }
     if (menu) DeckMenuSheet(sk, onDismiss = { menu = false })
 }
 
@@ -392,7 +405,7 @@ private fun DeckToggles(st: DeckState, sk: DeckSkin, engine: String) {
         }
         Spacer(Modifier.height(3.dp))
         val extra = buildString {
-            append(engine)
+            append(engineLabel(engine))
             if (st.speed != 1f) append("  ×").append(String.format("%.2f", st.speed))
             if (st.sleepAt > 0) append("  ☾").append(((st.sleepAt - System.currentTimeMillis()) / 60000 + 1).coerceAtLeast(0)).append("m")
         }

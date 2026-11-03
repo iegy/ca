@@ -18,10 +18,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,11 +46,11 @@ import net.iegy.cassette.core.EngineMode
 import net.iegy.cassette.core.MediaRepository
 import net.iegy.cassette.core.Prefs
 import net.iegy.cassette.ui.common.MoRobot
+import net.iegy.cassette.ui.common.P
 import net.iegy.cassette.ui.common.RetroFonts
 import net.iegy.cassette.update.Release
 import net.iegy.cassette.update.Updater
 
-private val Amber = Color(0xFFF2A93B)
 
 @Composable
 fun SettingsScreen() {
@@ -61,12 +63,19 @@ fun SettingsScreen() {
     var progress by remember { mutableFloatStateOf(-1f) }
     @Suppress("UNUSED_EXPRESSION") tick
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF131217)).verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text(stringResource(R.string.settings), color = Color.White, fontFamily = RetroFonts.brand, fontSize = 28.sp, letterSpacing = 4.sp)
+    Column(Modifier.fillMaxSize().background(P.bg).verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Text(stringResource(R.string.settings), color = P.text, fontFamily = RetroFonts.brand, fontSize = 28.sp, letterSpacing = 4.sp)
+
+        Section(stringResource(R.string.set_look))
+        Choice(stringResource(R.string.set_theme), listOf("0", "1", "2"), Prefs.theme.toString(),
+            labels = listOf(stringResource(R.string.theme_system), stringResource(R.string.theme_dark), stringResource(R.string.theme_light))) { Prefs.theme = it.toInt() }
+        Choice(stringResource(R.string.set_rack_style), listOf("0", "1"), Prefs.rackStyle.toString(),
+            labels = listOf(stringResource(R.string.rack_classic), stringResource(R.string.rack_colorful))) { Prefs.rackStyle = it.toInt() }
 
         Section(stringResource(R.string.set_engines))
-        Choice(stringResource(R.string.set_video_engine), EngineMode.entries.map { it.name }, Prefs.videoEngine.name) { Prefs.videoEngine = EngineMode.valueOf(it); bump() }
-        Choice(stringResource(R.string.set_audio_engine), EngineMode.entries.map { it.name }, Prefs.audioEngine.name) { Prefs.audioEngine = EngineMode.valueOf(it); bump() }
+        val engineLabels = listOf(stringResource(R.string.engine_auto), "Mo1", "Mo2")
+        Choice(stringResource(R.string.set_video_engine), EngineMode.entries.map { it.name }, Prefs.videoEngine.name, labels = engineLabels) { Prefs.videoEngine = EngineMode.valueOf(it); bump() }
+        Choice(stringResource(R.string.set_audio_engine), EngineMode.entries.map { it.name }, Prefs.audioEngine.name, labels = engineLabels) { Prefs.audioEngine = EngineMode.valueOf(it); bump() }
         Hint(stringResource(R.string.set_engine_hint))
         Toggle(stringResource(R.string.set_hw), Prefs.hwDecoding) { Prefs.hwDecoding = it; bump() }
 
@@ -96,10 +105,25 @@ fun SettingsScreen() {
         }
 
         Section(stringResource(R.string.set_library))
-        Btn(stringResource(R.string.set_rescan)) { scope.launch { MediaRepository.refresh(ctx) } }
+        val scanning by MediaRepository.loading.collectAsState()
+        var scanResult by remember { mutableStateOf<String?>(null) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Btn(if (scanning) stringResource(R.string.scanning) else stringResource(R.string.set_rescan)) {
+                if (scanning) return@Btn
+                scanResult = null
+                scope.launch {
+                    val perm = (ctx as? net.iegy.cassette.MainActivity)?.hasMediaPermission() ?: true
+                    MediaRepository.refresh(ctx)
+                    scanResult = if (!perm) ctx.getString(R.string.scan_no_permission)
+                    else ctx.getString(R.string.scan_done, MediaRepository.tracks.value.size, MediaRepository.videos.value.size)
+                }
+            }
+            if (scanning) CircularProgressIndicator(Modifier.padding(start = 12.dp).size(22.dp), color = P.accent, strokeWidth = 3.dp)
+        }
+        scanResult?.let { Text(it, color = P.vcr, fontFamily = RetroFonts.ui, fontSize = 14.sp) }
 
         Section(stringResource(R.string.set_updates))
-        Text("v${BuildConfig.VERSION_NAME}", color = Color.White, fontFamily = RetroFonts.vcr, fontSize = 22.sp)
+        Text("v${BuildConfig.VERSION_NAME}", color = P.text, fontFamily = RetroFonts.vcr, fontSize = 22.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Btn(stringResource(R.string.set_check_update)) {
                 updateState = "…"
@@ -120,18 +144,18 @@ fun SettingsScreen() {
                 }
             }
         }
-        updateState?.let { Text(it, color = Color(0xFFCFCBD8), fontFamily = RetroFonts.ui, fontSize = 14.sp) }
-        if (progress >= 0f) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), color = Amber)
+        updateState?.let { Text(it, color = P.muted, fontFamily = RetroFonts.ui, fontSize = 14.sp) }
+        if (progress >= 0f) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), color = P.accent)
 
         Section(stringResource(R.string.about))
         Row(verticalAlignment = Alignment.CenterVertically) {
             MoRobot(Modifier.size(110.dp))
             Column(Modifier.padding(start = 12.dp)) {
-                Text("CASSETTE", color = Color.White, fontFamily = RetroFonts.brand, fontSize = 26.sp, letterSpacing = 4.sp)
-                Text(stringResource(R.string.about_by), color = Color(0xFFCFCBD8), fontFamily = RetroFonts.ui, fontSize = 13.sp)
-                Text("iegy.net", color = Amber, fontFamily = RetroFonts.vcr, fontSize = 20.sp,
+                Text("CASSETTE", color = P.text, fontFamily = RetroFonts.brand, fontSize = 26.sp, letterSpacing = 4.sp)
+                Text(stringResource(R.string.about_by), color = P.muted, fontFamily = RetroFonts.ui, fontSize = 13.sp)
+                Text("iegy.net", color = P.accent, fontFamily = RetroFonts.vcr, fontSize = 20.sp,
                     modifier = Modifier.clickable { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://iegy.net")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
-                Text("info@iegy.net", color = Amber, fontFamily = RetroFonts.vcr, fontSize = 18.sp,
+                Text("info@iegy.net", color = P.accent, fontFamily = RetroFonts.vcr, fontSize = 18.sp,
                     modifier = Modifier.clickable { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:info@iegy.net")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
             }
         }
@@ -141,16 +165,16 @@ fun SettingsScreen() {
 }
 
 @Composable
-private fun Section(t: String) = Text(t, color = Amber, fontFamily = RetroFonts.brand, fontSize = 18.sp, letterSpacing = 2.sp, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
+private fun Section(t: String) = Text(t, color = P.accent, fontFamily = RetroFonts.brand, fontSize = 18.sp, letterSpacing = 2.sp, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
 
 @Composable
-private fun Hint(t: String) = Text(t, color = Color(0xFF8B8796), fontFamily = RetroFonts.ui, fontSize = 12.sp)
+private fun Hint(t: String) = Text(t, color = P.faint, fontFamily = RetroFonts.ui, fontSize = 12.sp)
 
 @Composable
 private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
     var v by remember(value) { mutableStateOf(value) }
     Row(Modifier.fillMaxWidth().clickable { v = !v; onChange(v) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Color.White, fontFamily = RetroFonts.ui, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Text(label, color = P.text, fontFamily = RetroFonts.ui, fontSize = 15.sp, modifier = Modifier.weight(1f))
         Switch(v, { v = it; onChange(it) })
     }
 }
@@ -159,14 +183,14 @@ private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
 private fun Choice(label: String, options: List<String>, value: String, labels: List<String> = options, onPick: (String) -> Unit) {
     var sel by remember(value) { mutableStateOf(value) }
     Column(Modifier.padding(vertical = 4.dp)) {
-        Text(label, color = Color.White, fontFamily = RetroFonts.ui, fontSize = 15.sp)
+        Text(label, color = P.text, fontFamily = RetroFonts.ui, fontSize = 15.sp)
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             options.forEachIndexed { i, o ->
                 val on = o.equals(sel, true)
                 Text(
                     labels[i], fontFamily = RetroFonts.brand, fontSize = 14.sp,
-                    color = if (on) Color(0xFF1B1A1F) else Color(0xFFCFCBD8),
-                    modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(if (on) Amber else Color(0xFF2B2A31))
+                    color = if (on) P.bg else P.muted,
+                    modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(if (on) P.accent else P.chip)
                         .clickable { sel = o; onPick(o) }.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
@@ -177,7 +201,7 @@ private fun Choice(label: String, options: List<String>, value: String, labels: 
 @Composable
 private fun Btn(t: String, onClick: () -> Unit) {
     Text(
-        t, color = Color(0xFF1B1A1F), fontFamily = RetroFonts.brand, fontSize = 16.sp,
-        modifier = Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(6.dp)).background(Amber).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
+        t, color = P.bg, fontFamily = RetroFonts.brand, fontSize = 16.sp,
+        modifier = Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(6.dp)).background(P.accent).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
     )
 }

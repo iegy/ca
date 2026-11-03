@@ -24,8 +24,12 @@ object MediaRepository {
 
     suspend fun refresh(ctx: Context) = withContext(Dispatchers.IO) {
         _loading.value = true
+        val started = System.currentTimeMillis()
         runCatching { _tracks.value = queryAudio(ctx) }
         runCatching { _videos.value = queryVideo(ctx) }
+        // Keep the "scanning" state visible long enough to be noticed.
+        val left = 700 - (System.currentTimeMillis() - started)
+        if (left > 0) kotlinx.coroutines.delay(left)
         _loading.value = false
     }
 
