@@ -121,6 +121,7 @@ fun SettingsScreen() {
         Toggle(stringResource(R.string.vcr_osd), Prefs.vcrOsd) { Prefs.vcrOsd = it; bump() }
 
         Section(stringResource(R.string.set_audio))
+        Toggle(stringResource(R.string.bt_resume), Prefs.btResume) { Prefs.btResume = it; bump() }
         Toggle(stringResource(R.string.look_silence), Prefs.skipSilence) { Prefs.skipSilence = it; bump() }
         Toggle(stringResource(R.string.look_click), Prefs.clickSound) { Prefs.clickSound = it; bump() }
 
@@ -131,6 +132,14 @@ fun SettingsScreen() {
         }
 
         Section(stringResource(R.string.set_library))
+        val ex = Prefs.excludedFolders
+        Hint(stringResource(R.string.excluded_hint))
+        ex.forEach { p ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(p, color = P.muted, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                Text("✕", color = P.accent, fontSize = 18.sp, modifier = Modifier.clickable { Prefs.excludedFolders = ex - p; bump() }.padding(8.dp))
+            }
+        }
         val scanning by MediaRepository.loading.collectAsState()
         var scanResult by remember { mutableStateOf<String?>(null) }
         Row(verticalAlignment = Alignment.CenterVertically) {

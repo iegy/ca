@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LibraryAdd
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,6 +79,9 @@ fun TapeMenu(tape: Tape, onInsert: (Tape) -> Unit, onDismiss: () -> Unit) {
                     Item(Icons.Default.LibraryAdd, m.name) { Mixtapes.add(m.id, uris); onDismiss() }
                 }
                 Item(Icons.Default.LibraryAdd, stringResource(R.string.m_new_mix)) { naming = "new" }
+            }
+            if (single) Item(androidx.compose.material.icons.Icons.Default.Lock, stringResource(R.string.vault_hide)) {
+                net.iegy.cassette.core.MediaRepository.setHidden(uris.first(), true); onDismiss()
             }
             if (tape.mixId != null && tape.mixId != Mixtapes.FAV) {
                 Item(Icons.Default.Edit, stringResource(R.string.m_rename)) { naming = "rename" }

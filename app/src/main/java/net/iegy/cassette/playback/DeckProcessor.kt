@@ -24,6 +24,9 @@ object AudioFx {
     @Volatile var gainsDb = FloatArray(10)
     @Volatile var preampDb = 0f
     @Volatile var bassDb = 0f
+    @Volatile var balance = 0f
+    @Volatile var mono = false
+    @Volatile var normalize = false
     @Volatile var version = 0
     /** Peak levels 0..1 for the left/right VU needles. */
     val vu = MutableStateFlow(0f to 0f)
@@ -31,6 +34,7 @@ object AudioFx {
     fun loadFromPrefs() {
         val p = net.iegy.cassette.core.Prefs
         enabled = p.eqEnabled; gainsDb = p.eqBands; preampDb = p.eqPreamp; bassDb = p.bassBoost.toFloat()
+        balance = p.balance; mono = p.mono; normalize = p.normalize
         version++
         listeners.forEach { it() }
     }
@@ -70,6 +74,11 @@ class DeckProcessor : BaseAudioProcessor() {
     private var peakL = 0f
     private var peakR = 0f
     private var meterCount = 0
+    // Loudness normalisation (slow automatic gain).
+    private var agcGain = 1.0
+    private var rmsAcc = 0.0
+    private var rmsN = 0
+    private val frame = DoubleArray(8)
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) {
@@ -126,34 +135,51 @@ class DeckProcessor : BaseAudioProcessor() {
         val out = replaceOutputBuffer(remaining)
         val active = AudioFx.enabled
         val ch = channels.coerceIn(1, 8)
-        var idx = 0
+        val bal = AudioFx.balance.toDouble()
+        val gl = if (bal > 0) 1 - bal else 1.0
+        val gr = if (bal < 0) 1 + bal else 1.0
+        val mono = AudioFx.mono && ch >= 2
+        val norm = AudioFx.normalize
         val inb = inputBuffer.order(ByteOrder.nativeOrder())
-        while (inb.remaining() >= 2) {
-            val s = inb.short.toDouble() / 32768.0
-            val c = idx % ch
-            var y = s
-            if (active) {
-                y *= preamp
-                for (f in 0 until 11) {
-                    val k = coef[f]
-                    if (k[0] == 1.0 && k[1] == 0.0 && k[2] == 0.0) continue
-                    // Transposed direct form II.
-                    val o = k[0] * y + z1[f][c]
-                    z1[f][c] = k[1] * y - k[3] * o + z2[f][c]
-                    z2[f][c] = k[2] * y - k[4] * o
-                    y = o
+        while (inb.remaining() >= 2 * ch) {
+            for (c in 0 until ch) frame[c] = inb.short.toDouble() / 32768.0
+            if (mono) { val m = (frame[0] + frame[1]) * 0.5; frame[0] = m; frame[1] = m }
+            for (c in 0 until ch) {
+                var y = frame[c]
+                if (active) {
+                    y *= preamp
+                    for (f in 0 until 11) {
+                        val k = coef[f]
+                        if (k[0] == 1.0 && k[1] == 0.0 && k[2] == 0.0) continue
+                        val o = k[0] * y + z1[f][c]
+                        z1[f][c] = k[1] * y - k[3] * o + z2[f][c]
+                        z2[f][c] = k[2] * y - k[4] * o
+                        y = o
+                    }
                 }
-                // Soft knee limiter keeps boosted EQ from clipping harshly.
-                if (abs(y) > 0.8) y = (if (y > 0) 1 else -1) * (0.8 + 0.2 * tanh((abs(y) - 0.8) / 0.2))
+                if (norm) { rmsAcc += y * y; rmsN++; y *= agcGain }
+                if (c == 0) y *= gl else if (c == 1) y *= gr
+                if (active || norm) {
+                    // Soft knee limiter keeps boosts from clipping harshly.
+                    if (abs(y) > 0.8) y = (if (y > 0) 1 else -1) * (0.8 + 0.2 * tanh((abs(y) - 0.8) / 0.2))
+                }
+                val a = abs(y).toFloat()
+                if (c == 0) peakL = max(peakL, a) else if (c == 1) peakR = max(peakR, a)
+                out.putShort((y.coerceIn(-1.0, 0.99997) * 32768.0).toInt().toShort())
             }
-            val a = abs(y).toFloat()
-            if (c == 0) peakL = max(peakL, a) else if (c == 1) peakR = max(peakR, a)
-            out.putShort((y.coerceIn(-1.0, 0.99997) * 32768.0).toInt().toShort())
-            idx++
+            // Re-evaluate loudness every ~0.5 s and glide the gain towards a -16 dBFS RMS target.
+            if (norm && rmsN >= rate * ch / 2) {
+                val rms = sqrt(rmsAcc / rmsN)
+                if (rms > 0.003) {
+                    val target = (0.158 / rms).coerceIn(0.35, 2.8)
+                    agcGain += (target - agcGain) * (if (target < agcGain) 0.5 else 0.12)
+                }
+                rmsAcc = 0.0; rmsN = 0
+            }
         }
         out.flip()
         meterCount += remaining / 2
-        if (meterCount > rate * ch / 30) { // ~30 meter updates per second
+        if (meterCount > rate * ch / 30) {
             AudioFx.vu.value = peakL to (if (ch == 1) peakL else peakR)
             peakL = 0f; peakR = 0f; meterCount = 0
         }

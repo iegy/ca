@@ -16,8 +16,25 @@ object MediaRepository {
     val tracks: StateFlow<List<Track>> = _tracks
     private val _videos = MutableStateFlow<List<Video>>(emptyList())
     val videos: StateFlow<List<Video>> = _videos
+    /** Items the user locked away in the vault. */
+    private val _vaultVideos = MutableStateFlow<List<Video>>(emptyList())
+    val vaultVideos: StateFlow<List<Video>> = _vaultVideos
+    private val _vaultTracks = MutableStateFlow<List<Track>>(emptyList())
+    val vaultTracks: StateFlow<List<Track>> = _vaultTracks
     private val _loading = MutableStateFlow(false)
     val loading: StateFlow<Boolean> = _loading
+
+    /** Moves an item into / out of the vault without rescanning. */
+    fun setHidden(key: String, hide: Boolean) {
+        Prefs.hidden = if (hide) Prefs.hidden + key else Prefs.hidden - key
+        if (hide) {
+            _videos.value.filter { playUri(it.uri, it.path).toString() == key }.let { m -> _vaultVideos.value += m; _videos.value -= m.toSet() }
+            _tracks.value.filter { playUri(it.uri, it.path).toString() == key }.let { m -> _vaultTracks.value += m; _tracks.value -= m.toSet() }
+        } else {
+            _vaultVideos.value.filter { playUri(it.uri, it.path).toString() == key }.let { m -> _videos.value += m; _vaultVideos.value -= m.toSet() }
+            _vaultTracks.value.filter { playUri(it.uri, it.path).toString() == key }.let { m -> _tracks.value += m; _vaultTracks.value -= m.toSet() }
+        }
+    }
 
     /** For screenshot tests only. */
     fun preview(t: List<Track>, v: List<Video>) { _tracks.value = t; _videos.value = v }
@@ -54,7 +71,7 @@ object MediaRepository {
             MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.ALBUM_ID, MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.TRACK, MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.MIME_TYPE,
-            MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.DISPLAY_NAME, MediaStore.Audio.Media.DATE_ADDED,
         )
         // Include everything that looks like audio, not only "music" (voice notes are excluded by size).
         val sel = "${MediaStore.Audio.Media.DURATION} >= 15000 OR ${MediaStore.Audio.Media.IS_MUSIC} != 0"
@@ -76,10 +93,23 @@ object MediaRepository {
                     trackNo = c.getInt(6),
                     folder = path?.let { File(it).parentFile?.name } ?: "—",
                     mime = c.getString(8),
+                    dateAdded = c.getLong(10),
                 )
             }
         }
-        return out
+        val hidden = Prefs.hidden
+        val (vault, rest) = out.filterNot { excluded(it.path) }.partition { playUri(it.uri, it.path).toString() in hidden }
+        _vaultTracks.value = vault
+        return rest
+    }
+
+    /** Folders the user removed from the library (e.g. WhatsApp voice notes). */
+    fun excluded(path: String?): Boolean {
+        if (path == null) return false
+        val ex = Prefs.excludedFolders
+        if (ex.isEmpty()) return false
+        val parent = File(path).parent ?: return false
+        return ex.any { parent == it || parent.startsWith("$it/") }
     }
 
     @Suppress("DEPRECATION")
@@ -109,7 +139,10 @@ object MediaRepository {
                 )
             }
         }
-        return out
+        val hidden = Prefs.hidden
+        val (vault, rest) = out.filterNot { excluded(it.path) }.partition { playUri(it.uri, it.path).toString() in hidden }
+        _vaultVideos.value = vault
+        return rest
     }
 
     /**

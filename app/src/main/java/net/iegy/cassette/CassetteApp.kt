@@ -9,6 +9,7 @@ class CassetteApp : Application() {
         instance = this
         Prefs.init(this)
         net.iegy.cassette.core.Mixtapes.init(this)
+        net.iegy.cassette.core.Stats.init(this)
     }
 
     companion object {

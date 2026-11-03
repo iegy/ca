@@ -70,6 +70,15 @@ object Prefs {
     var osToken: String get() = s("os_token", ""); set(v) = put { putString("os_token", v) }
     var osApiKey: String get() = s("os_key", ""); set(v) = put { putString("os_key", v) }
     var subLangs: String get() = s("sub_langs", "ar,en"); set(v) = put { putString("sub_langs", v) }
+    var balance: Float get() = f("balance", 0f); set(v) = put { putFloat("balance", v) }
+    var mono: Boolean get() = b("mono", false); set(v) = put { putBoolean("mono", v) }
+    var normalize: Boolean get() = b("normalize", false); set(v) = put { putBoolean("normalize", v) }
+    var btResume: Boolean get() = b("bt_resume", true); set(v) = put { putBoolean("bt_resume", v) }
+    var excludedFolders: Set<String> get() = sp.getStringSet("excluded", emptySet()) ?: emptySet(); set(v) = put { putStringSet("excluded", v) }
+    var hidden: Set<String> get() = sp.getStringSet("hidden", emptySet()) ?: emptySet(); set(v) = put { putStringSet("hidden", v) }
+    var nightAudio: Boolean get() = b("night", false); set(v) = put { putBoolean("night", v) }
+    var skipIntroSec: Int get() = i("skip_intro", 85); set(v) = put { putInt("skip_intro", v) }
+    var autoNext: Boolean get() = b("auto_next", true); set(v) = put { putBoolean("auto_next", v) }
     var lastTab: Int get() = i("tab", 0); set(v) = put { putInt("tab", v) }
     var lastUpdateCheck: Long get() = sp.getLong("upd_check", 0); set(v) = put { putLong("upd_check", v) }
 

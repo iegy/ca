@@ -89,6 +89,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.offset
 import kotlinx.coroutines.launch
 import net.iegy.cassette.R
 import net.iegy.cassette.cast.CastButton
@@ -245,6 +248,43 @@ fun VideoScreen(act: VideoPlayerActivity) {
                 )
             }
 
+            // Second (top) subtitle line.
+            if (act.secondCues.isNotEmpty()) {
+                net.iegy.cassette.core.SubParser.at(act.secondCues, act.position)?.let { line ->
+                    Text(
+                        line, color = Color(0xFFFFF3B0), fontFamily = RetroFonts.ui, fontSize = (Prefs.subSize - 2).sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        style = TextStyle(shadow = Shadow(Color.Black, Offset(2f, 2f), 6f)),
+                        modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 18.dp, start = 40.dp, end = 40.dp),
+                    )
+                }
+            }
+            val hasNext = VideoQueue.index + 1 < VideoQueue.items.size
+            // Skip intro (episodes only).
+            if (hasNext && !act.introSkipped && act.duration > 10 * 60_000 && act.position in 5_000..240_000) {
+                Text(
+                    "⏭ " + stringResource(R.string.skip_intro, Prefs.skipIntroSec), color = Color(0xFF1B1A1F), fontFamily = RetroFonts.brand, fontSize = 18.sp,
+                    modifier = Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 120.dp, end = 24.dp)
+                        .clip(RoundedCornerShape(8.dp)).background(Amber).clickable { act.introSkipped = true; act.seekBy(Prefs.skipIntroSec * 1000L) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
+            // Next episode countdown.
+            val left = act.duration - act.position
+            if (hasNext && Prefs.autoNext && !act.nextCancelled && act.duration > 60_000 && left in 1..10_000) {
+                Column(
+                    Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 110.dp, end = 24.dp)
+                        .clip(RoundedCornerShape(10.dp)).background(Color(0xEE1B1A1F)).padding(12.dp).width(240.dp),
+                ) {
+                    Text(stringResource(R.string.next_in, ((left + 999) / 1000).toInt()), style = vcrStyle, fontSize = 20.sp)
+                    Text(VideoQueue.items[VideoQueue.index + 1].title, color = Color.White, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                        TextBtn(stringResource(R.string.now)) { act.next() }
+                        Text("✕", color = Color.White, fontSize = 20.sp, modifier = Modifier.clickable { act.nextCancelled = true }.padding(horizontal = 10.dp, vertical = 4.dp))
+                    }
+                }
+            }
+
             act.errorText?.let { msg ->
                 Column(
                     Modifier.align(Alignment.Center).padding(24.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xEE1B1A1F)).padding(18.dp),
@@ -359,7 +399,25 @@ private fun SeekBar(act: VideoPlayerActivity) {
     val p = drag ?: if (d > 0) act.position.toFloat() / d else 0f
     val bms = act.bookmarks
     val chs = remember(act.tracksVersion, act.engine, d) { act.engine?.chapters()?.map { it.first }.orEmpty() }
-    Ltr { Row(verticalAlignment = Alignment.CenterVertically) {
+    var thumb by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var barW by remember { mutableIntStateOf(1) }
+    LaunchedEffect(drag) {
+        val f = drag ?: run { thumb = null; return@LaunchedEffect }
+        delay(90)
+        val item = act.current ?: return@LaunchedEffect
+        val uri = net.iegy.cassette.core.MediaRepository.playUri(item.uri, item.path)
+        thumb = act.preview.frame(uri, (f * d).toLong(), 320)?.asImageBitmap() ?: thumb
+    }
+    Ltr { Box {
+    if (drag != null && thumb != null) {
+        val x = with(androidx.compose.ui.platform.LocalDensity.current) { ((drag!! * barW).toDp() - 80.dp).coerceAtLeast(0.dp) }
+        Column(Modifier.padding(start = x).offset(y = (-110).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.foundation.Image(thumb!!, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.width(160.dp).height(90.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black))
+            Text(Formats.time((drag!! * d).toLong()), style = vcrStyle.copy(color = Color.White), fontSize = 18.sp)
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.onSizeChanged { barW = it.width }) {
         Text(Formats.time((p * d).toLong()), style = vcrStyle.copy(color = Color.White), fontSize = 20.sp)
         Canvas(
             Modifier.weight(1f).height(30.dp).padding(horizontal = 10.dp)
@@ -384,7 +442,7 @@ private fun SeekBar(act: VideoPlayerActivity) {
             drawCircle(Color.White, 11f, Offset(size.width * p, y))
         }
         Text(Formats.time(d), style = vcrStyle.copy(color = Color.White), fontSize = 20.sp)
-    } }
+    } } }
 }
 
 @OptIn(UnstableApi::class)
@@ -414,6 +472,12 @@ private fun TracksAndMoreSheet(act: VideoPlayerActivity, which: Int, crt: Boolea
                     }
                     Spacer(Modifier.height(8.dp))
                     DelayRow(stringResource(R.string.subtitle_delay), act.subDelay, act.engine?.supportsDelay == true) { act.setSubtitleDelay(it) }
+                    Header(stringResource(R.string.second_sub))
+                    if (act.subFiles.isEmpty()) Text(stringResource(R.string.second_sub_hint), color = Color.Gray, fontSize = 12.sp)
+                    else Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        Chip("OFF", act.secondName == null) { act.setSecondSubtitle(null) }
+                        act.subFiles.forEach { f -> val n = f.name.substringAfter('_'); Chip(n.take(24), act.secondName == n) { act.setSecondSubtitle(f) } }
+                    }
                     SubStyle(act)
                 }
                 else -> {
@@ -453,6 +517,21 @@ private fun TracksAndMoreSheet(act: VideoPlayerActivity, which: Int, crt: Boolea
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
                         act.engine?.scaleModes()?.forEach { m -> Chip(m.label, m == act.scale) { act.setScaleMode(m) } }
                     }
+                    Header(stringResource(R.string.picture_adjust))
+                    var pb by remember { mutableFloatStateOf(Picture.brightness) }
+                    var pc by remember { mutableFloatStateOf(Picture.contrast) }
+                    var ps by remember { mutableFloatStateOf(Picture.saturation) }
+                    PicSlider(stringResource(R.string.pic_brightness), pb) { pb = it; Picture.brightness = it }
+                    PicSlider(stringResource(R.string.pic_contrast), pc) { pc = it; Picture.contrast = it }
+                    PicSlider(stringResource(R.string.pic_saturation), ps) { ps = it; Picture.saturation = it }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextBtn(stringResource(R.string.apply_style)) { act.applyPicture() }
+                        TextBtn("↺") { pb = 0f; pc = 0f; ps = 0f; Picture.brightness = 0f; Picture.contrast = 0f; Picture.saturation = 0f; act.applyPicture() }
+                    }
+                    var night by remember { mutableStateOf(Prefs.nightAudio) }
+                    var autoNext by remember { mutableStateOf(Prefs.autoNext) }
+                    Toggle(stringResource(R.string.night_audio), night) { night = it; act.setNight(it) }
+                    Toggle(stringResource(R.string.auto_next), autoNext) { autoNext = it; Prefs.autoNext = it }
                     var osd by remember { mutableStateOf(Prefs.vcrOsd) }
                     var bg by remember { mutableStateOf(Prefs.bgPlay) }
                     Toggle(stringResource(R.string.crt_filter), crt, onCrt)
@@ -599,5 +678,15 @@ private fun OnlineSubsSheet(act: VideoPlayerActivity, onDone: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PicSlider(label: String, v: Float, on: (Float) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.width(80.dp))
+        Slider(v, { on((kotlin.math.round(it * 20) / 20f)) }, valueRange = -1f..1f, modifier = Modifier.weight(1f),
+            colors = SliderDefaults.colors(thumbColor = Amber, activeTrackColor = Amber))
+        Text(String.format("%+d", (v * 100).toInt()), style = vcrStyle, fontSize = 18.sp, modifier = Modifier.width(48.dp))
     }
 }

@@ -143,6 +143,14 @@ private fun EqPanel(sk: DeckSkin) {
     LabeledSlider(stringResource(R.string.eq_bass, "+$bass dB"), bass / 12f, sk) {
         bass = (it * 12f).toInt(); saveEq(bands, pre, bass, on)
     }
+    var bal by remember { mutableFloatStateOf(Prefs.balance) }
+    var mono by remember { mutableStateOf(Prefs.mono) }
+    var norm by remember { mutableStateOf(Prefs.normalize) }
+    LabeledSlider(stringResource(R.string.balance_label, when { bal < -0.02f -> "L ${(-bal * 100).toInt()}%"; bal > 0.02f -> "R ${(bal * 100).toInt()}%"; else -> "◆" }), (bal + 1f) / 2f, sk) {
+        bal = (it * 2f - 1f).let { v -> if (kotlin.math.abs(v) < 0.04f) 0f else v }; Prefs.balance = bal; AudioFx.loadFromPrefs()
+    }
+    ToggleRow(stringResource(R.string.mono_label), mono) { mono = it; Prefs.mono = it; AudioFx.loadFromPrefs() }
+    ToggleRow(stringResource(R.string.normalize_label), norm) { norm = it; Prefs.normalize = it; AudioFx.loadFromPrefs() }
 }
 
 @OptIn(UnstableApi::class)

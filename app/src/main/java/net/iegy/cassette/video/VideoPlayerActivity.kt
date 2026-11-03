@@ -84,6 +84,13 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
     var casting by mutableStateOf(false); private set
     var osdMessage by mutableStateOf<String?>(null)
     var bookmarks by mutableStateOf<List<Long>>(emptyList()); private set
+    /** All subtitle files available for this video (sidecars + added). */
+    var subFiles by mutableStateOf<List<File>>(emptyList()); private set
+    var secondCues by mutableStateOf<List<net.iegy.cassette.core.Cue>>(emptyList()); private set
+    var secondName by mutableStateOf<String?>(null); private set
+    var introSkipped by mutableStateOf(false)
+    var nextCancelled by mutableStateOf(false)
+    val preview by lazy { SeekPreview(this) }
 
     lateinit var host: FrameLayout
     private val handler = Handler(Looper.getMainLooper())
@@ -114,6 +121,7 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
             window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         }
         hideSystemBars()
+        NightProcessor.enabled = Prefs.nightAudio
         host = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
         // Pause background audio: video takes over.
         PlayerConnection.pause()
@@ -163,12 +171,16 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
             saved > 0 && Prefs.autoResume -> { resumedFrom = saved; saved }
             else -> 0L
         }
-        if (extraFor != item.uri.toString()) { extraSubs.clear(); extraFor = item.uri.toString() }
+        if (extraFor != item.uri.toString()) {
+            extraSubs.clear(); extraFor = item.uri.toString()
+            secondCues = emptyList(); secondName = null; introSkipped = false; nextCancelled = false
+        }
         val added = extraSubs.toList()
         lifecycleScope.launch {
             val subs = withContext(Dispatchers.IO) {
                 SubtitleUtil.sidecars(item.path).mapNotNull { SubtitleUtil.normalize(this@VideoPlayerActivity, android.net.Uri.fromFile(it), it.name) }
             } + added
+            subFiles = subs
             if (engine === e) {
                 e.open(item.uri, item.title, start, subs)
                 if (speed != 1f) e.setSpeed(speed)
@@ -242,6 +254,27 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
         Prefs.setBookmarks(item.uri.toString(), bookmarks)
     }
 
+    fun setSecondSubtitle(f: File?) {
+        if (f == null) { secondCues = emptyList(); secondName = null; return }
+        lifecycleScope.launch {
+            secondCues = withContext(Dispatchers.IO) { net.iegy.cassette.core.SubParser.parse(f) }
+            secondName = f.name.substringAfter('_')
+        }
+    }
+
+    fun applyPicture() {
+        val e = engine ?: return
+        if (!e.applyPicture()) openCurrent(e.position, e.name)
+    }
+
+    fun setNight(on: Boolean) {
+        Prefs.nightAudio = on
+        NightProcessor.enabled = on
+        val e = engine ?: return
+        if (e.name == "VLC") openCurrent(e.position, e.name)
+        osdMessage = if (on) "☾ NIGHT" else "☾ OFF"
+    }
+
     fun applySubtitleStyle() {
         val e = engine ?: return
         if (e.applySubtitleStyle()) { osdMessage = getString(R.string.sub_style_applied); return }
@@ -253,6 +286,7 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
 
     fun addSubtitleFile(f: File) {
         extraSubs += f
+        subFiles = subFiles + f
         engine?.addSubtitle(f)
         osdMessage = getString(R.string.sub_loaded)
     }
@@ -262,6 +296,7 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
             val f = withContext(Dispatchers.IO) { SubtitleUtil.normalize(this@VideoPlayerActivity, uri) }
             if (f == null) { toast(getString(R.string.sub_failed)); return@launch }
             extraSubs += f
+            subFiles = subFiles + f
             engine?.addSubtitle(f)
             osdMessage = getString(R.string.sub_loaded)
         }
@@ -305,7 +340,7 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
 
     override fun onEnded() {
         saveResume()
-        if (VideoQueue.index + 1 < VideoQueue.items.size) next() else { isPlaying = false }
+        if (Prefs.autoNext && !nextCancelled && VideoQueue.index + 1 < VideoQueue.items.size) next() else { isPlaying = false }
     }
 
     override fun onError(message: String) {
@@ -489,6 +524,7 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
         saveResume()
         engine?.release()
         engine = null
+        runCatching { preview.release() }
         super.onDestroy()
     }
 

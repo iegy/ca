@@ -27,6 +27,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
@@ -93,6 +97,10 @@ fun FilesScreen() {
     val life = LocalLifecycleOwner.current
     LaunchedEffect(Unit) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { full = hasFullAccess() } }
     val rootList = remember { roots(ctx) }
+    var vault by remember { mutableStateOf(false) }
+    if (vault) { BackHandler { vault = false }; net.iegy.cassette.ui.vault.VaultScreen { vault = false }; return }
+    val exVer by net.iegy.cassette.core.Prefs.version.collectAsState()
+    val excluded = remember(exVer) { net.iegy.cassette.core.Prefs.excludedFolders }
 
     LaunchedEffect(path, full) {
         val p = path ?: return@LaunchedEffect
@@ -125,7 +133,17 @@ fun FilesScreen() {
                 if (path != null) Text(path!!, color = P.vcr, fontFamily = RetroFonts.vcr, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.StartEllipsis)
             }
             val media = entries.filter { it.kind == 1 || it.kind == 2 }
+            if (path != null && media.isNotEmpty()) {
+                val ex = path in excluded
+                IconButton(onClick = {
+                    net.iegy.cassette.core.Prefs.excludedFolders = if (ex) excluded - path!! else excluded + path!!
+                    android.widget.Toast.makeText(ctx, ctx.getString(if (ex) R.string.folder_included else R.string.folder_excluded), android.widget.Toast.LENGTH_SHORT).show()
+                }) { Icon(if (ex) Icons.Default.VisibilityOff else Icons.Default.Visibility, null, tint = if (ex) P.faint else P.muted) }
+            }
             if (media.isNotEmpty()) IconButton(onClick = { playFrom(ctx, entries, media.first()) }) { Icon(Icons.Default.PlayArrow, null, tint = P.accent) }
+            IconButton(onClick = { (ctx as? androidx.fragment.app.FragmentActivity)?.let { net.iegy.cassette.ui.vault.VaultLock.unlock(it) { vault = true } } }) {
+                Icon(Icons.Default.Lock, null, tint = P.accent)
+            }
         }
         if (!full) {
             Column(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(10.dp)).background(P.surface).padding(12.dp)) {

@@ -89,10 +89,21 @@ private fun colorFor(seed: Long) = LabelColors[((seed % LabelColors.size + Label
 private fun known(s: String) = s.isNotBlank() && s != "—" && !s.equals("<unknown>", true)
 private fun join(artist: String, title: String) = if (known(artist) && !artist.equals(title, true)) "$artist — $title" else title
 
-fun buildTapes(tab: RackTab, all: List<Track>, query: String, mixes: List<net.iegy.cassette.core.Mixtape> = emptyList(), favName: String = "★"): List<Tape> {
+fun buildTapes(
+    tab: RackTab, all: List<Track>, query: String, mixes: List<net.iegy.cassette.core.Mixtape> = emptyList(), favName: String = "★",
+    stats: Map<String, net.iegy.cassette.core.PlayStat> = emptyMap(), autoNames: List<String> = listOf("Recent", "Most played", "New"),
+): List<Tape> {
     if (tab == RackTab.MIXTAPES) {
         val byKey = all.associateBy { it.key() }
-        return mixes.filter { query.isBlank() || it.name.contains(query, true) }.map { m ->
+        val recent = stats.entries.sortedByDescending { it.value.last }.mapNotNull { byKey[it.key] }.take(60)
+        val top = stats.entries.filter { it.value.count >= 2 }.sortedByDescending { it.value.count }.mapNotNull { byKey[it.key] }.take(60)
+        val newest = all.sortedByDescending { it.dateAdded }.take(60)
+        val auto = listOf(
+            Tape("auto_recent", autoNames[0], "${recent.size} ♪", recent, 0, Color(0xFF2F5D8C)),
+            Tape("auto_top", autoNames[1], "${top.size} ♪", top, 0, Color(0xFFE76F51)),
+            Tape("auto_new", autoNames[2], "${newest.size} ♪", newest, 0, Color(0xFF2A8C82)),
+        ).filter { it.tracks.isNotEmpty() && (query.isBlank() || it.title.contains(query, true)) }
+        return auto + mixes.filter { query.isBlank() || it.name.contains(query, true) }.map { m ->
             val tr = m.uris.mapNotNull { byKey[it] }
             val name = if (m.id == net.iegy.cassette.core.Mixtapes.FAV) favName else m.name
             Tape("mx${m.id}", name, "${tr.size} ♪", tr, 0, if (m.id == net.iegy.cassette.core.Mixtapes.FAV) Color(0xFFD1495B) else LabelColors[m.color % LabelColors.size], null, m.id)
@@ -135,7 +146,9 @@ fun RackPane(
     val favName = stringResource(R.string.favorites)
     var query by rememberSaveable { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
-    val tapes = remember(tracks, tab, query, mixes) { buildTapes(tab, tracks, query, mixes, favName) }
+    val stats by net.iegy.cassette.core.Stats.all.collectAsState()
+    val autoNames = listOf(stringResource(R.string.auto_recent), stringResource(R.string.auto_top), stringResource(R.string.auto_new))
+    val tapes = remember(tracks, tab, query, mixes, if (tab == RackTab.MIXTAPES) stats else null) { buildTapes(tab, tracks, query, mixes, favName, stats, autoNames) }
     val listState = rememberLazyListState()
     val ver by Prefs.version.collectAsState()
     val classic = remember(ver) { Prefs.rackStyle == 0 }

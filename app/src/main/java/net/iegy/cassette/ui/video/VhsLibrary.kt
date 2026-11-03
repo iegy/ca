@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -165,6 +166,14 @@ private fun Pill(text: String, on: Boolean, small: Boolean = false, onClick: () 
 
 @Composable
 private fun VhsCard(v: Video, onClick: () -> Unit) {
+    var ask by remember { mutableStateOf(false) }
+    if (ask) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { ask = false },
+        title = { Text("🔒 " + stringResource(R.string.vault_hide_q)) },
+        text = { Text(v.title) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { ask = false; MediaRepository.setHidden(MediaRepository.playUri(v.uri, v.path).toString(), true) }) { Text(stringResource(R.string.vault_hide)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { ask = false }) { Text(stringResource(R.string.cancel)) } },
+    )
     val thumb by rememberArt(v.uri, 240, v.id)
     val resume = Prefs.resumePos(MediaRepository.playUri(v.uri, v.path).toString())
     val badge = when {
@@ -174,7 +183,7 @@ private fun VhsCard(v: Video, onClick: () -> Unit) {
         v.height > 0 -> "SD"
         else -> ""
     }
-    Column(Modifier.clickable(onClick = onClick)) {
+    Column(Modifier.combinedClickable(onLongClick = { ask = true }, onClick = onClick)) {
         // TV screen with rounded CRT corners.
         Box(
             Modifier.fillMaxWidth().aspectRatio(16 / 10f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF2A2930))

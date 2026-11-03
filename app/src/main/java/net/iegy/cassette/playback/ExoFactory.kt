@@ -23,6 +23,7 @@ object ExoFactory {
                 .setEnableFloatOutput(false)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
             if (withDeckFx) b.setAudioProcessors(arrayOf(DeckProcessor()))
+            else b.setAudioProcessors(arrayOf(net.iegy.cassette.video.NightProcessor()))
             return b.build()
         }
     }.apply {

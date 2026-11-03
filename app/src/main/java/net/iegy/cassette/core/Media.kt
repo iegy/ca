@@ -14,6 +14,7 @@ data class Track(
     val trackNo: Int,
     val folder: String,
     val mime: String?,
+    val dateAdded: Long = 0,
 )
 
 data class Album(val id: Long, val title: String, val artist: String, val tracks: List<Track>) {

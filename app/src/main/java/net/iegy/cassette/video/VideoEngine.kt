@@ -70,6 +70,8 @@ interface VideoEngine {
     fun scaleModes(): List<ScaleMode>
     fun setScale(mode: ScaleMode)
     fun setBoost(percent: Int)
+    /** Applies [Picture] live. Returns false if the engine needs a reload to apply it. */
+    fun applyPicture(): Boolean = false
     /** Re-applies the user's subtitle style without reloading. Returns false if a reload is needed. */
     fun applySubtitleStyle(): Boolean = false
     /** (start ms, name) — only Mo2 can read container chapters. */
@@ -106,6 +108,19 @@ class ExoEngine(private val ctx: Context, private val listener: EngineListener) 
     }
 
     override fun applySubtitleStyle(): Boolean { styleSubtitles(); return true }
+
+    override fun applyPicture(): Boolean {
+        runCatching {
+            player.setVideoEffects(
+                if (Picture.isDefault) emptyList() else listOf(
+                    androidx.media3.effect.Brightness(Picture.brightness * 0.5f),
+                    androidx.media3.effect.Contrast(Picture.contrast * 0.6f),
+                    androidx.media3.effect.HslAdjustment.Builder().adjustSaturation(Picture.saturation * 100f).build(),
+                )
+            )
+        }
+        return true
+    }
 
     private fun styleSubtitles() {
         val sv = pv.subtitleView ?: return
@@ -144,6 +159,7 @@ class ExoEngine(private val ctx: Context, private val listener: EngineListener) 
         val it = buildItem(uri, title)
         item = it
         player.setMediaItem(it, startMs)
+        if (!Picture.isDefault) applyPicture()
         player.prepare()
         player.play()
     }
@@ -287,6 +303,18 @@ class VlcEngine(private val ctx: Context, private val listener: EngineListener) 
         val m = Vlc.media(ctx, lib, uri, fds)
         // Start exactly where we left off (more reliable than seeking after "Playing").
         if (startMs > 0) m.addOption(":start-time=" + String.format(java.util.Locale.US, "%.3f", startMs / 1000.0))
+        if (!Picture.isDefault) {
+            m.addOption(":video-filter=adjust")
+            m.addOption(":brightness=" + String.format(java.util.Locale.US, "%.2f", 1f + Picture.brightness * 0.6f))
+            m.addOption(":contrast=" + String.format(java.util.Locale.US, "%.2f", 1f + Picture.contrast * 0.8f))
+            m.addOption(":saturation=" + String.format(java.util.Locale.US, "%.2f", 1f + Picture.saturation))
+        }
+        if (NightProcessor.enabled) {
+            m.addOption(":audio-filter=compressor")
+            m.addOption(":compressor-ratio=4")
+            m.addOption(":compressor-threshold=-20")
+            m.addOption(":compressor-makeup-gain=8")
+        }
         mp.media = m
         m.release()
         pendingStart = -1

@@ -115,6 +115,7 @@ class VlcPlayer(private val ctx: Context) : SimpleBasePlayer(Looper.getMainLoope
         fds.clear()
         try {
             val m = Vlc.media(ctx, lib, uri, fds)
+            if (AudioFx.normalize) m.addOption(":audio-filter=normvol")
             mp.media = m
             m.release()
             old.forEach { runCatching { it.close() } }
