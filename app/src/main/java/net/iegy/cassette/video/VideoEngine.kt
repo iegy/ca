@@ -76,6 +76,10 @@ interface VideoEngine {
     fun applySubtitleStyle(): Boolean = false
     /** (start ms, name) — only Mo2 can read container chapters. */
     fun chapters(): List<Pair<Long, String>> = emptyList()
+    /** Technical details for the file-info sheet (label to value). */
+    fun info(): List<Pair<String, String>> = emptyList()
+    /** Adds an audio track from a separate file (e.g. a dub). */
+    fun addAudioTrack(uri: Uri) {}
     fun release()
 }
 
@@ -92,6 +96,16 @@ class ExoEngine(private val ctx: Context, private val listener: EngineListener, 
         keepScreenOn = true
     }
     private var item: MediaItem? = null
+    private val extraAudio = mutableListOf<Uri>()
+    private var selectNewAudio = false
+    private val sources by lazy { androidx.media3.exoplayer.source.DefaultMediaSourceFactory(ctx) }
+
+    /** Plain item, or the item merged with external audio files. */
+    private fun setSource(it: MediaItem, pos: Long) {
+        if (extraAudio.isEmpty()) { player.setMediaItem(it, pos); return }
+        val parts = listOf(sources.createMediaSource(it)) + extraAudio.map { a -> sources.createMediaSource(MediaItem.fromUri(a)) }
+        player.setMediaSource(androidx.media3.exoplayer.source.MergingMediaSource(true, *parts.toTypedArray()), pos)
+    }
     private val sideSubs = mutableListOf<File>()
     private var enhancer: LoudnessEnhancer? = null
 
@@ -104,7 +118,14 @@ class ExoEngine(private val ctx: Context, private val listener: EngineListener, 
             override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) listener.onEnded() }
             override fun onPlayerError(error: PlaybackException) = listener.onError(error.errorCodeName + ": " + (error.message ?: ""))
             override fun onVideoSizeChanged(videoSize: VideoSize) = listener.onVideoSize(videoSize.width, videoSize.height)
-            override fun onTracksChanged(tracks: Tracks) = listener.onTracksChanged()
+            override fun onTracksChanged(tracks: Tracks) {
+                if (selectNewAudio) {
+                    // Switch to the audio track that came from the file the user just added.
+                    val gi = tracks.groups.indexOfLast { it.type == C.TRACK_TYPE_AUDIO }
+                    if (gi >= 0) { selectNewAudio = false; select("$gi:0", C.TRACK_TYPE_AUDIO) }
+                }
+                listener.onTracksChanged()
+            }
         })
     }
 
@@ -146,7 +167,7 @@ class ExoEngine(private val ctx: Context, private val listener: EngineListener, 
         sideSubs.clear(); sideSubs += subs
         val it = buildItem(uri, title)
         item = it
-        player.setMediaItem(it, startMs)
+        setSource(it, startMs)
         player.prepare()
         player.play()
     }
@@ -212,9 +233,38 @@ class ExoEngine(private val ctx: Context, private val listener: EngineListener, 
         item = it
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             .clearOverridesOfType(C.TRACK_TYPE_TEXT).build()
-        player.setMediaItem(it, pos)
+        setSource(it, pos)
         player.prepare()
         player.playWhenReady = playing
+    }
+
+    override fun addAudioTrack(uri: Uri) {
+        val cur = item ?: return
+        extraAudio += uri
+        selectNewAudio = true
+        val pos = player.currentPosition
+        val playing = player.playWhenReady
+        setSource(cur, pos)
+        player.prepare()
+        player.playWhenReady = playing
+    }
+
+    override fun info(): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        player.videoFormat?.let { f ->
+            out += "Video" to listOfNotNull(f.sampleMimeType?.substringAfter('/')?.uppercase(), f.codecs).joinToString(" · ")
+            out += "Resolution" to "${f.width}×${f.height}"
+            if (f.frameRate > 0) out += "Frame rate" to String.format(java.util.Locale.US, "%.3f fps", f.frameRate)
+            if (f.bitrate > 0) out += "Video bitrate" to "${f.bitrate / 1000} kb/s"
+        }
+        player.audioFormat?.let { f ->
+            out += "Audio" to listOfNotNull(f.sampleMimeType?.substringAfter('/')?.uppercase(), f.codecs, f.language).joinToString(" · ")
+            out += "Channels" to "${f.channelCount} · ${f.sampleRate} Hz"
+            if (f.bitrate > 0) out += "Audio bitrate" to "${f.bitrate / 1000} kb/s"
+        }
+        val counts = player.currentTracks.groups.groupingBy { it.type }.eachCount()
+        out += "Tracks" to "video ${counts[C.TRACK_TYPE_VIDEO] ?: 0} · audio ${counts[C.TRACK_TYPE_AUDIO] ?: 0} · subtitles ${counts[C.TRACK_TYPE_TEXT] ?: 0}"
+        return out
     }
 
     override val supportsDelay = false
@@ -346,6 +396,33 @@ class VlcEngine(private val ctx: Context, private val listener: EngineListener, 
         }
     }
     override fun setBoost(percent: Int) { mp.volume = percent.coerceIn(0, 200) }
+    override fun addAudioTrack(uri: Uri) { mp.addSlave(IMedia.Slave.Type.Audio, uri, true) }
+
+    override fun info(): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        val m = mp.media
+        if (m != null) for (i in 0 until m.trackCount) {
+            val t = m.getTrack(i) ?: continue
+            when (t.type) {
+                IMedia.Track.Type.Video -> {
+                    val v = t as? IMedia.VideoTrack
+                    out += "Video" to listOfNotNull(t.codec, t.description).joinToString(" · ")
+                    if (v != null) {
+                        out += "Resolution" to "${v.width}×${v.height}"
+                        if (v.frameRateDen > 0) out += "Frame rate" to String.format(java.util.Locale.US, "%.3f fps", v.frameRateNum.toDouble() / v.frameRateDen)
+                    }
+                    if (t.bitrate > 0) out += "Video bitrate" to "${t.bitrate / 1000} kb/s"
+                }
+                IMedia.Track.Type.Audio -> {
+                    val a = t as? IMedia.AudioTrack
+                    out += "Audio" to listOfNotNull(t.codec, t.language, a?.let { "${it.channels} ch · ${it.rate} Hz" }).joinToString(" · ")
+                }
+                IMedia.Track.Type.Text -> out += "Subtitle" to listOfNotNull(t.codec, t.language, t.description).joinToString(" · ")
+            }
+        }
+        return out
+    }
+
     override fun chapters(): List<Pair<Long, String>> =
         runCatching { mp.getChapters(-1)?.mapIndexed { i, c -> c.timeOffset to (c.name?.takeIf { it.isNotBlank() } ?: "Chapter ${i + 1}") } }.getOrNull() ?: emptyList()
 

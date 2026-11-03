@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -59,6 +60,8 @@ fun TapeMenu(tape: Tape, onInsert: (Tape) -> Unit, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val mixes by Mixtapes.all.collectAsState()
     var naming by remember { mutableStateOf<String?>(null) } // "new" or "rename"
+    var noJisr by remember { mutableStateOf(false) }
+    if (noJisr) net.iegy.cassette.ui.common.JisrPrompt { noJisr = false; onDismiss() }
     val single = tape.key.startsWith("s")
     val uris = if (single) listOf(tape.tracks[tape.start].key()) else tape.tracks.map { it.key() }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = P.sheet) {
@@ -80,6 +83,13 @@ fun TapeMenu(tape: Tape, onInsert: (Tape) -> Unit, onDismiss: () -> Unit) {
                     Item(Icons.Default.LibraryAdd, m.name) { Mixtapes.add(m.id, uris); onDismiss() }
                 }
                 Item(Icons.Default.LibraryAdd, stringResource(R.string.m_new_mix)) { naming = "new" }
+            }
+            if (tape.tracks.isNotEmpty()) {
+                val shareUris = (if (single) listOf(tape.tracks[tape.start]) else tape.tracks).map { net.iegy.cassette.core.MediaRepository.playUri(it.uri, it.path) }
+                Item(Icons.Default.Share, stringResource(R.string.share_jisr)) {
+                    if (net.iegy.cassette.core.Share.viaJisr(ctx, shareUris, "audio/*")) onDismiss() else noJisr = true
+                }
+                Item(Icons.Default.Share, stringResource(R.string.share_other)) { net.iegy.cassette.core.Share.any(ctx, shareUris, "audio/*"); onDismiss() }
             }
             if (single) Item(androidx.compose.material.icons.Icons.Default.Lock, stringResource(R.string.vault_hide)) {
                 net.iegy.cassette.core.MediaRepository.setHidden(uris.first(), true); onDismiss()

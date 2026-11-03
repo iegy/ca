@@ -101,6 +101,8 @@ class AudioService : MediaLibraryService() {
                 if (id != countedFor) { countedFor = id; heardMs = 0; counted = false }
                 heardMs += 80
                 if (!counted && heardMs >= 30_000) { counted = true; net.iegy.cassette.core.Stats.recordPlay(id) }
+                // Books / Quran: remember the place every few seconds.
+                if (net.iegy.cassette.core.Prefs.deckMode != 0 && heardMs % 4000 < 80) net.iegy.cassette.core.Prefs.saveResume(id, p.currentPosition, p.duration)
                 val f = net.iegy.cassette.core.Prefs.fadeSeconds * 1000L
                 val dur = p.duration
                 val pos = p.currentPosition
@@ -118,6 +120,13 @@ class AudioService : MediaLibraryService() {
 
     private val widgetListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
+            if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) && net.iegy.cassette.core.Prefs.deckMode != 0) {
+                val id = player.currentMediaItem?.mediaId ?: ""
+                val sp = net.iegy.cassette.core.Prefs.speedFor(id)
+                if (sp > 0f) player.playbackParameters = androidx.media3.common.PlaybackParameters(sp)
+                val pos = net.iegy.cassette.core.Prefs.resumePos(id)
+                if (pos > 0 && player.currentPosition < 2000) player.seekTo(pos)
+            }
             if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_METADATA_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) {
                 net.iegy.cassette.widget.CassetteWidget.push(this@AudioService, player.mediaMetadata.title?.toString() ?: "",
                     player.mediaMetadata.artist?.toString() ?: "", player.isPlaying)
@@ -259,6 +268,10 @@ class AudioService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        runCatching {
+            val p = session.player
+            if (net.iegy.cassette.core.Prefs.deckMode != 0) p.currentMediaItem?.mediaId?.let { net.iegy.cassette.core.Prefs.saveResume(it, p.currentPosition, p.duration) }
+        }
         running = false
         instance = null
         handler.removeCallbacksAndMessages(null)

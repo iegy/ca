@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Check
@@ -66,6 +67,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -303,7 +305,7 @@ fun VideoScreen(act: VideoPlayerActivity) {
         }
     }
 
-    if (sheet != 0) TracksAndMoreSheet(act, sheet, crt, { crt = it; Prefs.crtFilter = it }) { sheet = 0 }
+    if (sheet != 0) key(sheet) { TracksAndMoreSheet(act, sheet, crt, { crt = it; Prefs.crtFilter = it }, onSwitch = { sheet = it }) { sheet = 0 } }
 }
 
 @Composable
@@ -341,6 +343,7 @@ private fun Controls(act: VideoPlayerActivity, crt: Boolean, onCrt: (Boolean) ->
                     modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = 0.5f)).clickable { act.switchEngine() }.padding(horizontal = 8.dp),
                 )
                 CastButton(Modifier.size(44.dp))
+                if (VideoQueue.items.size > 1) IconButton(onClick = { openSheet(4) }) { Icon(Icons.AutoMirrored.Filled.List, null, tint = Color.White) }
                 IconButton(onClick = { openSheet(2) }) { Icon(Icons.Default.ClosedCaption, null, tint = Color.White) }
                 IconButton(onClick = { openSheet(1) }) { Icon(Icons.Default.Audiotrack, null, tint = Color.White) }
                 IconButton(onClick = { openSheet(3) }) { Icon(Icons.Default.MoreVert, null, tint = Color.White) }
@@ -449,9 +452,13 @@ private fun SeekBar(act: VideoPlayerActivity) {
 @OptIn(UnstableApi::class)
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TracksAndMoreSheet(act: VideoPlayerActivity, which: Int, crt: Boolean, onCrt: (Boolean) -> Unit, onDismiss: () -> Unit) {
+private fun TracksAndMoreSheet(act: VideoPlayerActivity, which: Int, crt: Boolean, onCrt: (Boolean) -> Unit, onSwitch: (Int) -> Unit = {}, onDismiss: () -> Unit) {
+    val openInfo = { onSwitch(5) }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { act.addSubtitle(it) } }
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { act.addAudioTrack(it); onDismiss() } }
+    var noJisr by remember { mutableStateOf(false) }
+    if (noJisr) net.iegy.cassette.ui.common.JisrPrompt { noJisr = false }
     var onlineOpen by remember { mutableStateOf(false) }
     if (onlineOpen) { OnlineSubsSheet(act) { onlineOpen = false; onDismiss() }; return }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Color(0xF21B1A1F)) {
@@ -461,6 +468,7 @@ private fun TracksAndMoreSheet(act: VideoPlayerActivity, which: Int, crt: Boolea
                 1 -> {
                     Header(stringResource(R.string.audio_tracks))
                     TrackList(act.engine?.audioTracks().orEmpty().also { v }) { act.engine?.selectAudio(it); onDismiss() }
+                    TextBtn(stringResource(R.string.add_audio)) { audioPicker.launch(arrayOf("audio/*", "video/*", "application/octet-stream")) }
                     DelayRow(stringResource(R.string.audio_delay), act.audioDelay, act.engine?.supportsDelay == true) { act.setAudioDelayValue(it) }
                     BoostRow(act)
                 }
@@ -480,6 +488,43 @@ private fun TracksAndMoreSheet(act: VideoPlayerActivity, which: Int, crt: Boolea
                         act.subFiles.forEach { f -> val n = f.name.substringAfter('_'); Chip(n.take(24), act.secondName == n) { act.setSecondSubtitle(f) } }
                     }
                     SubStyle(act)
+                }
+                4 -> {
+                    Header(stringResource(R.string.episodes))
+                    VideoQueue.items.forEachIndexed { i, it ->
+                        val on = i == VideoQueue.index
+                        val resume = Prefs.resumePos(net.iegy.cassette.core.MediaRepository.playUri(it.uri, it.path).toString())
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (on) Amber.copy(alpha = 0.22f) else Color.Transparent)
+                                .clickable { act.jumpTo(i); onDismiss() }.padding(vertical = 10.dp, horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(String.format(java.util.Locale.US, "%02d", i + 1), style = vcrStyle.copy(color = if (on) Amber else VcrGreen), fontSize = 20.sp, modifier = Modifier.width(40.dp))
+                            Text(it.title, color = Color.White, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            if (resume > 0) Text("⏸ " + Formats.time(resume), style = vcrStyle.copy(color = Color.Gray, shadow = null), fontSize = 16.sp)
+                        }
+                    }
+                }
+                5 -> {
+                    Header(stringResource(R.string.file_info))
+                    val item = act.current
+                    val rows = buildList {
+                        item?.let { add("Name" to it.title) }
+                        item?.path?.let { p -> add("Path" to p); java.io.File(p).length().takeIf { it > 0 }?.let { add("Size" to String.format(java.util.Locale.US, "%.1f MB", it / 1048576.0)) } }
+                        add("Duration" to Formats.time(act.duration))
+                        add("Engine" to net.iegy.cassette.core.engineLabel(act.engine?.name))
+                        addAll(act.engine?.info().orEmpty())
+                    }
+                    Ltr {
+                        Column {
+                            rows.forEach { (k, value) ->
+                                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                    Text(k, style = vcrStyle.copy(color = Amber, shadow = null), fontSize = 17.sp, modifier = Modifier.width(120.dp))
+                                    Text(value, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
                 }
                 else -> {
                     Header(stringResource(R.string.speed))
@@ -543,6 +588,11 @@ private fun TracksAndMoreSheet(act: VideoPlayerActivity, which: Int, crt: Boolea
                         TextBtn(stringResource(R.string.play_as_audio)) { act.playAsAudio() }
                         TextBtn(stringResource(R.string.switch_engine, if (act.engine?.name == "VLC") "Mo1" else "Mo2")) { act.switchEngine(); onDismiss() }
                         TextBtn(stringResource(R.string.cast)) { act.castNow(); onDismiss() }
+                    }
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextBtn("ⓘ " + stringResource(R.string.file_info)) { openInfo() }
+                        TextBtn("🌉 " + stringResource(R.string.share_jisr)) { if (!act.shareCurrent(true)) noJisr = true }
+                        TextBtn("↗ " + stringResource(R.string.share_other)) { act.shareCurrent(false) }
                     }
                 }
             }

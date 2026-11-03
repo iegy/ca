@@ -7,6 +7,7 @@ class CassetteApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        net.iegy.cassette.core.Crash.install(this)
         Prefs.init(this)
         net.iegy.cassette.core.Mixtapes.init(this)
         net.iegy.cassette.core.Stats.init(this)

@@ -118,6 +118,7 @@ class MainActivity : AppCompatActivity() {
         return perms.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
     }
 
+    val tourRequest = androidx.compose.runtime.mutableStateOf(false)
     val tabState = androidx.compose.runtime.mutableIntStateOf(Prefs.lastTab.coerceIn(0, 4))
     fun switchTab(t: Int) { tabState.intValue = t; Prefs.lastTab = t }
 
@@ -146,6 +147,22 @@ private fun MainScreen() {
         }
     }
 
+    var tour by remember { mutableStateOf(!Prefs.tourDone) }
+    val tourReq by act.tourRequest
+    if (tour || tourReq) {
+        net.iegy.cassette.ui.tour.Tour { tour = false; act.tourRequest.value = false; Prefs.tourDone = true }
+        return
+    }
+    var crash by remember { mutableStateOf(net.iegy.cassette.core.Crash.pending(act)) }
+    crash?.let { report ->
+        AlertDialog(
+            onDismissRequest = { net.iegy.cassette.core.Crash.clear(act); crash = null },
+            title = { Text(stringResource(R.string.crash_title)) },
+            text = { Text(stringResource(R.string.crash_body)) },
+            confirmButton = { TextButton(onClick = { net.iegy.cassette.core.Crash.send(act, report); crash = null }) { Text(stringResource(R.string.crash_send)) } },
+            dismissButton = { TextButton(onClick = { net.iegy.cassette.core.Crash.clear(act); crash = null }) { Text(stringResource(R.string.later)) } },
+        )
+    }
     BoxWithConstraints(Modifier.fillMaxSize().background(P.bg)) {
         val wide = maxWidth >= 600.dp
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {

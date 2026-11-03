@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import net.iegy.cassette.core.Playable
+import net.iegy.cassette.core.Prefs
 
 data class QueueItem(val title: String, val artist: String, val uri: String = "")
 
@@ -45,6 +46,12 @@ data class DeckState(
     val pitch: Float = 1f,
     val abA: Long = -1,
     val abB: Long = -1,
+    /** Memorisation: repeats wanted (0 = plain A-B loop, -1 = forever), repeats done, pause between them, auto-advance. */
+    val memoCount: Int = 0,
+    val memoDone: Int = 0,
+    val memoGapSec: Int = 0,
+    val memoAdvance: Boolean = false,
+    val memoWaiting: Boolean = false,
     val sleepAt: Long = 0,
     val error: String? = null,
 )
@@ -93,7 +100,7 @@ object PlayerConnection {
                 val c = controller
                 if (c != null) {
                     val s = _state.value
-                    if (s.abB > 0 && s.abA >= 0 && c.currentPosition >= s.abB) c.seekTo(s.abA)
+                    if (s.abB > 0 && s.abA >= 0 && !s.memoWaiting && c.currentPosition >= s.abB) onSegmentEnd(c, s)
                     _state.value = s.copy(
                         positionMs = c.currentPosition.coerceAtLeast(0),
                         durationMs = c.duration.takeIf { it != C.TIME_UNSET } ?: 0,
@@ -132,6 +139,7 @@ object PlayerConnection {
             error = c.playerError?.message,
             abA = if (prev.index != c.currentMediaItemIndex) -1 else prev.abA,
             abB = if (prev.index != c.currentMediaItemIndex) -1 else prev.abB,
+            memoDone = if (prev.index != c.currentMediaItemIndex) 0 else prev.memoDone,
         )
     }
 
@@ -154,10 +162,55 @@ object PlayerConnection {
             ).build()
     }
 
+    /** End of the A-B segment: loop, pause-and-repeat for memorisation, or move to the next passage. */
+    private fun onSegmentEnd(c: MediaController, s: DeckState) {
+        if (s.memoCount == 0) { c.seekTo(s.abA); return }
+        val done = s.memoDone + 1
+        if (s.memoCount < 0 || done < s.memoCount) {
+            if (s.memoGapSec > 0) {
+                c.pause()
+                _state.value = s.copy(memoDone = done, memoWaiting = true)
+                scope.launch {
+                    delay(s.memoGapSec * 1000L)
+                    controller?.let { it.seekTo(s.abA); it.play() }
+                    _state.value = _state.value.copy(memoWaiting = false)
+                }
+            } else {
+                c.seekTo(s.abA)
+                _state.value = s.copy(memoDone = done)
+            }
+        } else if (s.memoAdvance) {
+            // Same length, next passage: B becomes the new A.
+            val len = s.abB - s.abA
+            val dur = c.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+            if (s.abB + 1000 >= dur) _state.value = s.copy(abA = -1, abB = -1, memoDone = 0)
+            else if (s.memoGapSec > 0) {
+                c.pause()
+                _state.value = s.copy(abA = s.abB, abB = (s.abB + len).coerceAtMost(dur), memoDone = 0, memoWaiting = true)
+                scope.launch { delay(s.memoGapSec * 1000L); controller?.play(); _state.value = _state.value.copy(memoWaiting = false) }
+            } else _state.value = s.copy(abA = s.abB, abB = (s.abB + len).coerceAtMost(dur), memoDone = 0)
+        } else {
+            _state.value = s.copy(abA = -1, abB = -1, memoDone = 0)
+        }
+    }
+
+    fun markA() { controller?.let { _state.value = _state.value.copy(abA = it.currentPosition, abB = -1, memoDone = 0) } }
+    fun markB() {
+        val c = controller ?: return
+        val s = _state.value
+        if (s.abA >= 0 && c.currentPosition > s.abA + 500) { _state.value = s.copy(abB = c.currentPosition, memoDone = 0); c.seekTo(s.abA) }
+    }
+    fun setMemo(count: Int = _state.value.memoCount, gapSec: Int = _state.value.memoGapSec, advance: Boolean = _state.value.memoAdvance) {
+        _state.value = _state.value.copy(memoCount = count, memoGapSec = gapSec, memoAdvance = advance, memoDone = 0)
+    }
+    fun clearMemo() { _state.value = _state.value.copy(abA = -1, abB = -1, memoDone = 0, memoWaiting = false) }
+
     fun play(ctx: Context, list: List<Playable>, start: Int = 0, startPosMs: Long = 0) {
         if (list.isEmpty()) return
+        // Books / Quran: continue where you left off in that file.
+        val begin = if (startPosMs == 0L && Prefs.deckMode != 0) Prefs.resumePos(list[start.coerceIn(0, list.size - 1)].uri.toString()) else startPosMs
         withController(ctx) { c ->
-            c.setMediaItems(list.map(::toMediaItem), start.coerceIn(0, list.size - 1), startPosMs)
+            c.setMediaItems(list.map(::toMediaItem), start.coerceIn(0, list.size - 1), begin)
             c.prepare()
             c.play()
         }
@@ -195,7 +248,11 @@ object PlayerConnection {
     }
 
     fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
-    fun setSpeed(speed: Float, pitch: Float) { controller?.playbackParameters = PlaybackParameters(speed, pitch) }
+    fun setSpeed(speed: Float, pitch: Float) {
+        controller?.playbackParameters = PlaybackParameters(speed, pitch)
+        // Books / Quran remember the speed of every file.
+        if (Prefs.deckMode != 0) currentUri()?.let { Prefs.setSpeedFor(it.toString(), speed) }
+    }
     fun setVolume(v: Float) { controller?.volume = v.coerceIn(0f, 1f) }
     fun volume(): Float = controller?.volume ?: 1f
 

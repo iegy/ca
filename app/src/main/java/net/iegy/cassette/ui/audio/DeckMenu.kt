@@ -70,7 +70,7 @@ import net.iegy.cassette.ui.common.TapeStyle
 fun DeckMenuSheet(sk: DeckSkin, onDismiss: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var tab by remember { mutableIntStateOf(0) }
-    val tabs = listOf(R.string.menu_eq, R.string.menu_speed, R.string.menu_timer, R.string.menu_queue, R.string.menu_lyrics, R.string.menu_look)
+    val tabs = listOf(R.string.menu_mode, R.string.menu_eq, R.string.menu_speed, R.string.menu_timer, R.string.menu_queue, R.string.menu_lyrics, R.string.menu_look)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = P.sheet) {
         Column(Modifier.fillMaxWidth().scrollWithBar(rememberScrollState(), sk.accent).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -86,11 +86,12 @@ fun DeckMenuSheet(sk: DeckSkin, onDismiss: () -> Unit) {
             }
             Spacer(Modifier.height(14.dp))
             when (tab) {
-                0 -> EqPanel(sk)
-                1 -> SpeedPanel(sk)
-                2 -> TimerPanel(sk)
-                3 -> QueuePanel(sk)
-                4 -> LyricsPanel(sk)
+                0 -> ModePanel(sk)
+                1 -> EqPanel(sk)
+                2 -> SpeedPanel(sk)
+                3 -> TimerPanel(sk)
+                4 -> QueuePanel(sk)
+                5 -> LyricsPanel(sk)
                 else -> LookPanel()
             }
         }
@@ -350,4 +351,68 @@ private fun LyricsPanel(sk: DeckSkin) {
         Text(stringResource(R.string.lyrics_source, l.source), color = P.faint, fontSize = 11.sp)
     }
     ToggleRow(stringResource(R.string.lyrics_online), online) { online = it; Prefs.onlineLyrics = it }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun ModePanel(sk: DeckSkin) {
+    var mode by remember { mutableIntStateOf(Prefs.deckMode) }
+    val st by PlayerConnection.state.collectAsState()
+    listOf(
+        Triple("🎵", R.string.mode_music, R.string.mode_music_d),
+        Triple("📖", R.string.mode_books, R.string.mode_books_d),
+        Triple("۞", R.string.mode_quran, R.string.mode_quran_d),
+    ).forEachIndexed { i, (icon, t, d) ->
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(10.dp))
+                .background(if (i == mode) sk.accent.copy(alpha = 0.22f) else P.surface)
+                .border(if (i == mode) 2.dp else 1.dp, if (i == mode) sk.accent else P.line, RoundedCornerShape(10.dp))
+                .clickable { mode = i; Prefs.deckMode = i; if (i == 2) { Prefs.eqBands = AudioFx.presets.first { it.first == "Quran" }.second; Prefs.eqEnabled = true; AudioFx.loadFromPrefs() } }
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(icon, fontSize = 26.sp, modifier = Modifier.width(40.dp))
+            Column {
+                Text(stringResource(t), color = P.text, fontFamily = RetroFonts.ui, fontSize = 16.sp)
+                Text(stringResource(d), color = P.muted, fontFamily = RetroFonts.ui, fontSize = 12.sp)
+            }
+        }
+    }
+    if (mode == 2 || mode == 1) {
+        Text(stringResource(R.string.memo_title), color = sk.accent, fontFamily = RetroFonts.brand, fontSize = 18.sp, modifier = Modifier.padding(top = 12.dp))
+        Text(stringResource(R.string.memo_hint), color = P.muted, fontSize = 12.sp)
+        Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MemoBtn(stringResource(R.string.memo_a), sk) { PlayerConnection.markA() }
+            MemoBtn(stringResource(R.string.memo_b), sk) { PlayerConnection.markB() }
+            MemoBtn("✕", sk) { PlayerConnection.clearMemo() }
+        }
+        Text(
+            if (st.abA >= 0 && st.abB > 0) "A ${net.iegy.cassette.core.Formats.time(st.abA)} → B ${net.iegy.cassette.core.Formats.time(st.abB)}  ·  ⟲ ${st.memoDone + 1}${if (st.memoCount > 0) "/" + st.memoCount else ""}"
+            else if (st.abA >= 0) "A ${net.iegy.cassette.core.Formats.time(st.abA)} → …" else "—",
+            color = P.vcr, fontFamily = RetroFonts.vcr, fontSize = 20.sp,
+        )
+        Text(stringResource(R.string.memo_repeat), color = P.text, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0, 3, 5, 7, 10, 20, -1).forEach { n ->
+                MemoChip(when (n) { 0 -> "⟲"; -1 -> "∞"; else -> "×$n" }, st.memoCount == n, sk) { PlayerConnection.setMemo(count = n) }
+            }
+        }
+        Text(stringResource(R.string.memo_gap), color = P.text, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0, 2, 3, 5, 8, 10, 15).forEach { g -> MemoChip(if (g == 0) "0" else "${g}s", st.memoGapSec == g, sk) { PlayerConnection.setMemo(gapSec = g) } }
+        }
+        ToggleRow(stringResource(R.string.memo_advance), st.memoAdvance) { PlayerConnection.setMemo(advance = it) }
+    }
+}
+
+@Composable
+private fun MemoBtn(t: String, sk: DeckSkin, onClick: () -> Unit) {
+    Text(t, color = P.onAccent, fontFamily = RetroFonts.brand, fontSize = 16.sp,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(sk.accent).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp))
+}
+
+@Composable
+private fun MemoChip(t: String, on: Boolean, sk: DeckSkin, onClick: () -> Unit) {
+    Text(t, color = if (on) P.onAccent else P.text, fontFamily = RetroFonts.vcr, fontSize = 19.sp,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (on) sk.accent else P.chip).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 3.dp))
 }

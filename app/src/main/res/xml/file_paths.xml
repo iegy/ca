@@ -3,4 +3,6 @@
     <cache-path name="cache" path="." />
     <external-files-path name="ext" path="." />
     <external-cache-path name="extcache" path="." />
+    <!-- Lets media files anywhere on storage be shared (Files tab items use file paths). -->
+    <root-path name="root" path="." />
 </paths>

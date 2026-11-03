@@ -160,6 +160,28 @@ fun SettingsScreen() {
         }
         scanResult?.let { Text(it, color = P.vcr, fontFamily = RetroFonts.ui, fontSize = 14.sp) }
 
+        Section(stringResource(R.string.backup))
+        Hint(stringResource(R.string.backup_hint))
+        var bmsg by remember { mutableStateOf<String?>(null) }
+        val exporter = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            uri ?: return@rememberLauncherForActivityResult
+            scope.launch { net.iegy.cassette.core.Backup.export(ctx, uri).onSuccess { bmsg = ctx.getString(R.string.backup_saved) }.onFailure { bmsg = it.message } }
+        }
+        val importer = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+            uri ?: return@rememberLauncherForActivityResult
+            scope.launch { net.iegy.cassette.core.Backup.import(ctx, uri).onSuccess { bmsg = ctx.getString(R.string.backup_restored); bump() }.onFailure { bmsg = it.message } }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Btn(stringResource(R.string.backup_export)) {
+                exporter.launch("cassette-backup-" + java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date()) + ".json")
+            }
+            Btn(stringResource(R.string.backup_import)) { importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) }
+        }
+        bmsg?.let { Text(it, color = P.vcr, fontFamily = RetroFonts.ui, fontSize = 14.sp) }
+
+        Section(stringResource(R.string.tour_title))
+        Btn(stringResource(R.string.tour_replay)) { (ctx as? net.iegy.cassette.MainActivity)?.tourRequest?.value = true }
+
         Section(stringResource(R.string.set_updates))
         Text("v${BuildConfig.VERSION_NAME}", color = P.text, fontFamily = RetroFonts.vcr, fontSize = 22.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

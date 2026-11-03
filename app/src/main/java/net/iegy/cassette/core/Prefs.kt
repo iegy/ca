@@ -15,7 +15,10 @@ object Prefs {
     val version: StateFlow<Int> = _version
 
     // Kept in a field: SharedPreferences only holds listeners weakly.
-    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> _version.value++ }
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        // Resume points and per-file speeds are written every few seconds; they must not redraw the UI.
+        if (key == null || !(key.startsWith("pos_") || key.startsWith("spd_"))) _version.value++
+    }
 
     fun init(ctx: Context) {
         sp = ctx.getSharedPreferences("cassette", Context.MODE_PRIVATE)
@@ -82,6 +85,11 @@ object Prefs {
     /** 0 = slider, 1 = rotary knob, 2 = vertical thumb-wheel. */
     var volumeStyle: Int get() = i("vol_style", 2); set(v) = put { putInt("vol_style", v) }
     var volumeSound: Boolean get() = b("vol_sound", true); set(v) = put { putBoolean("vol_sound", v) }
+    var tourDone: Boolean get() = b("tour_done", false); set(v) = put { putBoolean("tour_done", v) }
+    /** 0 = music, 1 = books & lectures, 2 = Quran. */
+    var deckMode: Int get() = i("deck_mode", 0); set(v) = put { putInt("deck_mode", v) }
+    fun speedFor(key: String): Float = sp.getFloat("spd_" + key.hashCode(), 0f)
+    fun setSpeedFor(key: String, v: Float) = put { putFloat("spd_" + key.hashCode(), v) }
     var lastTab: Int get() = i("tab", 0); set(v) = put { putInt("tab", v) }
     var lastUpdateCheck: Long get() = sp.getLong("upd_check", 0); set(v) = put { putLong("upd_check", v) }
 

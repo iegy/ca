@@ -219,6 +219,7 @@ fun Deck(
     val engine by AudioService.engine.collectAsState()
     val pver by Prefs.version.collectAsState()
     val tapePref = remember(pver) { Prefs.tapeStyle }
+    val mode = remember(pver) { Prefs.deckMode }
     val scope = rememberCoroutineScope()
     var scanSpeed by remember { mutableFloatStateOf(0f) }
     var scanJob by remember { mutableStateOf<Job?>(null) }
@@ -353,14 +354,16 @@ fun Deck(
             MechKey(stringResource(R.string.key_play), Icons.Default.PlayArrow, sk, latched = st.isPlaying) {
                 if (st.hasTape) PlayerConnection.playPause() else onOpenRack()
             }
+            // Books / Quran: the keys jump inside the file instead of changing track.
+            val spoken = mode != 0
             MechKey(
-                stringResource(R.string.key_ff), Icons.Default.FastForward, sk, latched = scanSpeed > 0,
+                if (spoken) "+30s" else stringResource(R.string.key_ff), Icons.Default.FastForward, sk, latched = scanSpeed > 0,
                 onLongPress = { startScan(1) }, onRelease = { stopScan() },
-            ) { PlayerConnection.next() }
+            ) { if (spoken) PlayerConnection.seekBy(30_000) else PlayerConnection.next() }
             MechKey(
-                stringResource(R.string.key_rew), Icons.Default.FastRewind, sk, latched = scanSpeed < 0,
+                if (spoken) "−15s" else stringResource(R.string.key_rew), Icons.Default.FastRewind, sk, latched = scanSpeed < 0,
                 onLongPress = { startScan(-1) }, onRelease = { stopScan() },
-            ) { PlayerConnection.previous() }
+            ) { if (spoken) PlayerConnection.seekBy(-15_000) else PlayerConnection.previous() }
             MechKey(stringResource(R.string.key_stop), if (st.isPlaying) Icons.Default.Stop else Icons.Default.Eject, sk) {
                 if (st.isPlaying) PlayerConnection.pause()
                 else if (st.hasTape) scope.launch {
@@ -449,6 +452,8 @@ private fun DeckToggles(st: DeckState, sk: DeckSkin, engine: String, uri: String
         }
         Spacer(Modifier.height(3.dp))
         val extra = buildString {
+            when (Prefs.deckMode) { 1 -> append("📖 "); 2 -> append("۞ ") }
+            if (st.memoCount != 0 && st.abB > 0) append("⟲").append(st.memoDone + 1).append(if (st.memoCount > 0) "/${st.memoCount} " else " ")
             append(engineLabel(engine))
             if (st.speed != 1f) append("  ×").append(String.format(java.util.Locale.US, "%.2f", st.speed))
             if (st.sleepAt > 0) append("  ☾").append(((st.sleepAt - System.currentTimeMillis()) / 60000 + 1).coerceAtLeast(0)).append("m")

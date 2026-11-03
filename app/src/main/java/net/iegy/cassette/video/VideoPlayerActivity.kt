@@ -259,6 +259,39 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
         Prefs.setBookmarks(item.uri.toString(), bookmarks)
     }
 
+    fun jumpTo(i: Int) {
+        if (i !in VideoQueue.items.indices || i == VideoQueue.index) return
+        VideoQueue.index = i
+        openCurrent(-1, null)
+    }
+
+    /** External audio (e.g. a dub). Mo2 can't read content:// so it gets a cached copy. */
+    fun addAudioTrack(uri: android.net.Uri) {
+        val e = engine ?: return
+        lifecycleScope.launch {
+            val target = if (e.name == "VLC" && uri.scheme == "content") withContext(Dispatchers.IO) {
+                runCatching {
+                    val name = SubtitleUtil.displayName(this@VideoPlayerActivity, uri) ?: "audio"
+                    val out = File(File(cacheDir, "audio").apply { mkdirs() }, name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+                    contentResolver.openInputStream(uri)?.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+                    android.net.Uri.fromFile(out)
+                }.getOrNull()
+            } else uri
+            if (target == null) { toast("✕"); return@launch }
+            e.addAudioTrack(target)
+            osdMessage = "♫ " + getString(R.string.audio_added)
+        }
+    }
+
+    /** Returns false when Jisr isn't installed. */
+    fun shareCurrent(viaJisr: Boolean): Boolean {
+        val item = current ?: return true
+        val u = net.iegy.cassette.core.MediaRepository.playUri(item.uri, item.path)
+        if (!viaJisr) { net.iegy.cassette.core.Share.any(this, listOf(u), item.mime ?: "video/*"); return true }
+        engine?.pause()
+        return net.iegy.cassette.core.Share.viaJisr(this, listOf(u), item.mime ?: "video/*")
+    }
+
     fun setSecondSubtitle(f: File?) {
         if (f == null) { secondCues = emptyList(); secondName = null; return }
         lifecycleScope.launch {
