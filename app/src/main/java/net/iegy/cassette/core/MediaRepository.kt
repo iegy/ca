@@ -112,12 +112,10 @@ object MediaRepository {
         return out
     }
 
-    /** Best uri for playback engines: a readable file path beats a content uri (needed by libVLC for sidecar subs). */
-    fun playUri(uri: Uri, path: String?): Uri {
-        if (path != null) {
-            val f = File(path)
-            if (f.canRead()) return Uri.fromFile(f)
-        }
-        return uri
-    }
+    /**
+     * Best uri for playback engines: a file path beats a content uri (needed by Mo2 for sidecar subs).
+     * No filesystem check here — this runs for thousands of items on the UI thread; media files
+     * returned by MediaStore are readable by path with the media permission.
+     */
+    fun playUri(uri: Uri, path: String?): Uri = if (path != null) Uri.fromFile(File(path)) else uri
 }

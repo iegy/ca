@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,8 +79,8 @@ fun VhsLibrary(wide: Boolean) {
     var sort by rememberSaveable { mutableStateOf(Sort.DATE) }
     var query by rememberSaveable { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
-    val folders = remember(videos) { videos.groupBy { it.folder }.map { it.key to it.value.size }.sortedByDescending { it.second } }
-    val list = remember(videos, folder, sort, query) {
+    val folders by androidx.compose.runtime.produceState(emptyList<Pair<String, Int>>(), videos) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { videos.groupBy { it.folder }.map { it.key to it.value.size }.sortedByDescending { it.second } } }
+    val list by androidx.compose.runtime.produceState(emptyList<Video>(), videos, folder, sort, query) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         videos.filter { (folder == null || it.folder == folder) && (query.isBlank() || it.title.contains(query, true)) }.let { l ->
             when (sort) {
                 Sort.DATE -> l.sortedByDescending { it.dateAdded }
@@ -88,8 +89,13 @@ fun VhsLibrary(wide: Boolean) {
                 Sort.SIZE -> l.sortedByDescending { it.size }
             }
         }
+    } }
+    var continueList by remember { mutableStateOf<List<Video>>(emptyList()) }
+    LaunchedEffect(videos, ver) {
+        continueList = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            videos.asSequence().filter { Prefs.resumePos(MediaRepository.playUri(it.uri, it.path).toString()) > 0 }.take(12).toList()
+        }
     }
-    val continueList = remember(videos, ver) { videos.filter { Prefs.resumePos(MediaRepository.playUri(it.uri, it.path).toString()) > 0 }.take(12) }
 
     fun open(v: Video, from: List<Video>) {
         VideoQueue.open(ctx, from.map { it.toItem() }, from.indexOf(v))
@@ -159,7 +165,7 @@ private fun Pill(text: String, on: Boolean, small: Boolean = false, onClick: () 
 
 @Composable
 private fun VhsCard(v: Video, onClick: () -> Unit) {
-    val thumb by rememberArt(v.uri, 320, v.id)
+    val thumb by rememberArt(v.uri, 240, v.id)
     val resume = Prefs.resumePos(MediaRepository.playUri(v.uri, v.path).toString())
     val badge = when {
         v.height >= 2000 || v.width >= 3800 -> "4K"

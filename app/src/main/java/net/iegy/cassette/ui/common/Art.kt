@@ -16,8 +16,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withPermit
 
 object ArtCache {
+    // Hard limits so a library of thousands of videos can't flood the CPU, disk and memory.
+    private val gate = kotlinx.coroutines.sync.Semaphore(3)
+    private val frameGate = kotlinx.coroutines.sync.Semaphore(1)
     private val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
@@ -26,8 +30,15 @@ object ArtCache {
     suspend fun load(ctx: Context, uri: Uri, px: Int, videoId: Long = -1): Bitmap? = withContext(Dispatchers.IO) {
         val key = "$uri@$px"
         cache.get(key)?.let { return@withContext it }
-        if (key in misses) return@withContext null
-        val bmp = runCatching {
+        if (synchronized(misses) { key in misses }) return@withContext null
+        val bmp = gate.withPermit { cache.get(key) ?: loadNow(ctx, uri, px, videoId) }
+        if (bmp != null) cache.put(key, bmp) else synchronized(misses) { misses += key }
+        bmp
+    }
+
+    private suspend fun loadNow(ctx: Context, uri: Uri, px: Int, videoId: Long): Bitmap? {
+        kotlinx.coroutines.yield() // cancelled if the card scrolled away while waiting
+        val sys = runCatching {
             if (Build.VERSION.SDK_INT >= 29) {
                 ctx.contentResolver.loadThumbnail(uri, Size(px, px), null)
             } else if (videoId >= 0) {
@@ -36,9 +47,9 @@ object ArtCache {
             } else {
                 ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
             }
-        }.getOrNull() ?: if (videoId >= 0) frameOf(ctx, uri, px) else null
-        if (bmp != null) cache.put(key, bmp) else synchronized(misses) { misses += key }
-        bmp
+        }.getOrNull()
+        if (sys != null || videoId < 0) return sys
+        return frameGate.withPermit { kotlinx.coroutines.yield(); frameOf(ctx, uri, px) }
     }
 }
 
