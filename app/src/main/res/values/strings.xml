@@ -162,4 +162,5 @@
     <string name="os_login">LOG IN</string>
     <string name="os_logout">LOG OUT</string>
     <string name="os_logged">Logged in as %1$s</string>
+    <string name="sub_style_applied">STYLE APPLIED</string>
 </resources>

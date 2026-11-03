@@ -162,4 +162,5 @@
     <string name="os_login">تسجيل الدخول</string>
     <string name="os_logout">تسجيل الخروج</string>
     <string name="os_logged">مسجل باسم %1$s</string>
+    <string name="sub_style_applied">تم تطبيق الشكل</string>
 </resources>

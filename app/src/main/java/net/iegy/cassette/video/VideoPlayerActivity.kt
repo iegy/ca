@@ -133,6 +133,10 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
 
     val current: VideoItem? get() = VideoQueue.items.getOrNull(VideoQueue.index)
 
+    /** Subtitle files the user added for the current video; kept across engine switches/reloads. */
+    private val extraSubs = mutableListOf<File>()
+    private var extraFor: String? = null
+
     /** Opens the current queue item. [startMs] < 0 means "use saved resume point". */
     fun openCurrent(startMs: Long, forceEngine: String?) {
         val item = current ?: return
@@ -159,10 +163,12 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
             saved > 0 && Prefs.autoResume -> { resumedFrom = saved; saved }
             else -> 0L
         }
+        if (extraFor != item.uri.toString()) { extraSubs.clear(); extraFor = item.uri.toString() }
+        val added = extraSubs.toList()
         lifecycleScope.launch {
             val subs = withContext(Dispatchers.IO) {
                 SubtitleUtil.sidecars(item.path).mapNotNull { SubtitleUtil.normalize(this@VideoPlayerActivity, android.net.Uri.fromFile(it), it.name) }
-            }
+            } + added
             if (engine === e) {
                 e.open(item.uri, item.title, start, subs)
                 if (speed != 1f) e.setSpeed(speed)
@@ -174,6 +180,7 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
     fun switchEngine() {
         val e = engine ?: return
         val pos = e.position
+        resumedFrom = 0
         openCurrent(pos, if (e.name == "VLC") "EXO" else "VLC")
         osdMessage = "ENGINE → ${net.iegy.cassette.core.engineLabel(engine?.name)}"
     }
@@ -235,7 +242,17 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
         Prefs.setBookmarks(item.uri.toString(), bookmarks)
     }
 
+    fun applySubtitleStyle() {
+        val e = engine ?: return
+        if (e.applySubtitleStyle()) { osdMessage = getString(R.string.sub_style_applied); return }
+        // Mo2 bakes the style in at start-up: reload in place, keeping position and subtitles.
+        val pos = e.position
+        openCurrent(pos, e.name)
+        osdMessage = getString(R.string.sub_style_applied)
+    }
+
     fun addSubtitleFile(f: File) {
+        extraSubs += f
         engine?.addSubtitle(f)
         osdMessage = getString(R.string.sub_loaded)
     }
@@ -244,6 +261,7 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
         lifecycleScope.launch {
             val f = withContext(Dispatchers.IO) { SubtitleUtil.normalize(this@VideoPlayerActivity, uri) }
             if (f == null) { toast(getString(R.string.sub_failed)); return@launch }
+            extraSubs += f
             engine?.addSubtitle(f)
             osdMessage = getString(R.string.sub_loaded)
         }

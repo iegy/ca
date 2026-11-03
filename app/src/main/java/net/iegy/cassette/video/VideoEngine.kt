@@ -70,6 +70,8 @@ interface VideoEngine {
     fun scaleModes(): List<ScaleMode>
     fun setScale(mode: ScaleMode)
     fun setBoost(percent: Int)
+    /** Re-applies the user's subtitle style without reloading. Returns false if a reload is needed. */
+    fun applySubtitleStyle(): Boolean = false
     /** (start ms, name) — only Mo2 can read container chapters. */
     fun chapters(): List<Pair<Long, String>> = emptyList()
     fun release()
@@ -102,6 +104,8 @@ class ExoEngine(private val ctx: Context, private val listener: EngineListener) 
             override fun onTracksChanged(tracks: Tracks) = listener.onTracksChanged()
         })
     }
+
+    override fun applySubtitleStyle(): Boolean { styleSubtitles(); return true }
 
     private fun styleSubtitles() {
         val sv = pv.subtitleView ?: return
@@ -281,12 +285,14 @@ class VlcEngine(private val ctx: Context, private val listener: EngineListener) 
     override fun open(uri: Uri, title: String, startMs: Long, subs: List<File>) {
         if (!attached) { mp.attachViews(layout, null, true, false); attached = true }
         val m = Vlc.media(ctx, lib, uri, fds)
-        subs.forEach { m.addSlave(IMedia.Slave(IMedia.Slave.Type.Subtitle, 4, Uri.fromFile(it).toString())) }
+        // Start exactly where we left off (more reliable than seeking after "Playing").
+        if (startMs > 0) m.addOption(":start-time=" + String.format(java.util.Locale.US, "%.3f", startMs / 1000.0))
         mp.media = m
         m.release()
-        pendingStart = startMs
+        pendingStart = -1
         buffering = true
         mp.play()
+        subs.forEachIndexed { i, f -> mp.addSlave(IMedia.Slave.Type.Subtitle, Uri.fromFile(f), i == subs.lastIndex) }
     }
 
     override val isPlaying get() = mp.isPlaying

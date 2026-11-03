@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -183,7 +184,8 @@ fun AudioMode(wide: Boolean) {
             val w = with(density) { 150.dp.toPx() }
             val h = with(density) { 95.dp.toPx() }
             CassetteTape(
-                Modifier.offset { IntOffset((dragPos.x - rootPos.x - w / 2).toInt(), (dragPos.y - rootPos.y - h / 2).toInt()) }
+                // absoluteOffset: pointer coordinates are physical, so the ghost must not be mirrored in Arabic.
+                Modifier.absoluteOffset { IntOffset((dragPos.x - rootPos.x - w / 2).toInt(), (dragPos.y - rootPos.y - h / 2).toInt()) }
                     .size(150.dp, 95.dp).graphicsLayer {
                         val k = if (hovering) 1.12f else 1f
                         scaleX = k; scaleY = k

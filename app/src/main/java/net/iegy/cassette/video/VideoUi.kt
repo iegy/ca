@@ -528,7 +528,7 @@ private fun SubStyle(act: VideoPlayerActivity) {
         }
     }
     Toggle(stringResource(R.string.sub_background), bg) { bg = it; Prefs.subBg = it }
-    TextBtn(stringResource(R.string.apply_style)) { act.openCurrent(act.position, act.engine?.name) }
+    TextBtn(stringResource(R.string.apply_style)) { act.applySubtitleStyle() }
 }
 
 @Composable
