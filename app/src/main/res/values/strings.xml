@@ -2,7 +2,6 @@
 <resources>
     <string name="about">ABOUT</string>
     <string name="about_by">Made by Mohammed Hussein</string>
-    <string name="about_engines">Built on open-source media engines.</string>
     <string name="add_subtitle">+ ADD SUBTITLE FILE</string>
     <string name="all">ALL</string>
     <string name="app_name">Cassette</string>
@@ -270,4 +269,13 @@
     <string name="reels_loop">Loop ⟲</string>
     <string name="reels_failed">This video can\'t play here.</string>
     <string name="reels_open_full">Full player</string>
+
+    <string name="theme_amoled">AMOLED</string>
+    <string name="theme_vhs">VHS Night</string>
+    <string name="theme_amber">Amber</string>
+    <string name="theme_sepia">Sepia</string>
+    <string name="theme_ocean">Ocean</string>
+    <string name="theme_rose">Rose</string>
+    <string name="theme_forest">Forest</string>
+    <string name="theme_studio">Studio</string>
 </resources>

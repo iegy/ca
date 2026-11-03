@@ -2,7 +2,6 @@
 <resources>
     <string name="about">عن التطبيق</string>
     <string name="about_by">من تطوير محمد حسين</string>
-    <string name="about_engines">مبني على محركات ميديا مفتوحة المصدر.</string>
     <string name="add_subtitle">+ إضافة ملف ترجمة</string>
     <string name="all">الكل</string>
     <string name="app_name">كاسيت</string>
@@ -270,4 +269,13 @@
     <string name="reels_loop">تكرار ⟲</string>
     <string name="reels_failed">الفيديو ده مش هيشتغل هنا.</string>
     <string name="reels_open_full">المشغل الكامل</string>
+
+    <string name="theme_amoled">أسود تام</string>
+    <string name="theme_vhs">ليل VHS</string>
+    <string name="theme_amber">كهرماني</string>
+    <string name="theme_sepia">ورق قديم</string>
+    <string name="theme_ocean">محيط</string>
+    <string name="theme_rose">وردي</string>
+    <string name="theme_forest">غابة</string>
+    <string name="theme_studio">استوديو</string>
 </resources>

@@ -4,6 +4,11 @@ import android.content.Intent
 import android.net.Uri
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import net.iegy.cassette.ui.common.DarkPalette
+import net.iegy.cassette.ui.common.LightPalette
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -68,8 +73,7 @@ fun SettingsScreen() {
         Text(stringResource(R.string.settings), color = P.text, fontFamily = RetroFonts.brand, fontSize = 28.sp, letterSpacing = 4.sp)
 
         Section(stringResource(R.string.set_look))
-        Choice(stringResource(R.string.set_theme), listOf("0", "1", "2"), Prefs.theme.toString(),
-            labels = listOf(stringResource(R.string.theme_system), stringResource(R.string.theme_dark), stringResource(R.string.theme_light))) { Prefs.theme = it.toInt() }
+        ThemePicker()
         Choice(stringResource(R.string.set_rack_style), listOf("0", "1"), Prefs.rackStyle.toString(),
             labels = listOf(stringResource(R.string.rack_classic), stringResource(R.string.rack_colorful))) { Prefs.rackStyle = it.toInt() }
 
@@ -219,7 +223,6 @@ fun SettingsScreen() {
                     modifier = Modifier.clickable { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:info@iegy.net")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
             }
         }
-        Hint(stringResource(R.string.about_engines))
         Spacer(Modifier.height(40.dp))
     }
 }
@@ -264,4 +267,38 @@ private fun Btn(t: String, onClick: () -> Unit) {
         t, color = P.bg, fontFamily = RetroFonts.brand, fontSize = 16.sp,
         modifier = Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(6.dp)).background(P.accent).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
     )
+}
+
+@Composable
+private fun ThemePicker() {
+    val names = listOf(
+        R.string.theme_system, R.string.theme_dark, R.string.theme_light, R.string.theme_amoled, R.string.theme_vhs,
+        R.string.theme_amber, R.string.theme_sepia, R.string.theme_ocean, R.string.theme_rose, R.string.theme_forest, R.string.theme_studio,
+    ).map { stringResource(it) }
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    var sel by remember { mutableStateOf(Prefs.theme) }
+    Column(Modifier.padding(vertical = 4.dp)) {
+        Text(stringResource(R.string.set_theme), color = P.text, fontFamily = RetroFonts.ui, fontSize = 15.sp)
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            names.forEachIndexed { i, n ->
+                val sw = net.iegy.cassette.ui.common.themeSwatch(i, systemDark)
+                val on = i == sel
+                Column(
+                    Modifier.width(64.dp).clip(RoundedCornerShape(8.dp)).clickable { sel = i; Prefs.theme = i }.padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(sw.bg)
+                            .border(if (on) 3.dp else 1.dp, if (on) P.accent else P.line, androidx.compose.foundation.shape.CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(18.dp).clip(androidx.compose.foundation.shape.CircleShape).background(sw.accent))
+                        if (i == 0) Box(Modifier.size(46.dp).padding(start = 23.dp).background((if (systemDark) LightPalette else DarkPalette).bg.copy(alpha = 0.55f)))
+                    }
+                    Text(n, color = if (on) P.accent else P.muted, fontFamily = RetroFonts.ui, fontSize = 11.sp, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                }
+            }
+        }
+    }
 }

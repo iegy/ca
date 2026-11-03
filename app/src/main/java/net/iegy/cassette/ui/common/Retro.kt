@@ -96,6 +96,39 @@ val LightPalette = Palette(
     Color(0xFF26222B), Color(0xFF5E5766), Color(0xFF8D8578), Color(0xFFD98A16), Color(0xFFFFFFFF), Color(0xFF1E7A2C), Color(0xFFFBF7F0),
 )
 
+private fun pal(dark: Boolean, vararg c: Long) = Palette(
+    dark, Color(c[0]), Color(c[1]), Color(c[2]), Color(c[3]), Color(c[4]), Color(c[5]), Color(c[6]), Color(c[7]),
+    Color(c[8]), Color(c[9]), Color(c[10]), Color(c[11]),
+)
+
+/** Extra app themes, chosen in Settings (index = Prefs.theme). 0 system, 1 dark, 2 light. */
+val ExtraPalettes: List<Palette> = listOf(
+    // 3 AMOLED black
+    pal(true, 0xFF000000, 0xFF000000, 0xFF0E0E10, 0xFF1C1C20, 0xFF2A2A30, 0xFFF1EEE8, 0xFFB5B1BF, 0xFF7E7A88, 0xFFF2A93B, 0xFF000000, 0xFF7CFF6B, 0xFF0B0B0D),
+    // 4 VHS night
+    pal(true, 0xFF0E1324, 0xFF090D1A, 0xFF151C33, 0xFF222B48, 0xFF2F3A5E, 0xFFE6ECFF, 0xFFA9B4D6, 0xFF7380A8, 0xFF7CFF6B, 0xFF0E1324, 0xFF7CFF6B, 0xFF121930),
+    // 5 Amber terminal
+    pal(true, 0xFF15100A, 0xFF0D0906, 0xFF1E170F, 0xFF2D2316, 0xFF3E301E, 0xFFFFD9A0, 0xFFD9AE6E, 0xFF9C7A4A, 0xFFFFB000, 0xFF15100A, 0xFFFFC94D, 0xFF1A140C),
+    // 6 Sepia paper
+    pal(false, 0xFFEFE3CC, 0xFFE4D5B9, 0xFFF8F0DF, 0xFFDCCBAA, 0xFFC4AF8A, 0xFF3B2A1A, 0xFF6A5236, 0xFF927A5A, 0xFF9A4E1C, 0xFFFFF8EC, 0xFF4E6B1F, 0xFFF4EAD6),
+    // 7 Ocean
+    pal(true, 0xFF0B1D24, 0xFF071419, 0xFF102A33, 0xFF183A45, 0xFF22505E, 0xFFE2F4F7, 0xFFA3C9D1, 0xFF6E98A2, 0xFF3DD6D0, 0xFF0B1D24, 0xFF7CFFB2, 0xFF0F252D),
+    // 8 Rose
+    pal(false, 0xFFFBEFF1, 0xFFF4DFE3, 0xFFFFF8F9, 0xFFF0D3D9, 0xFFE2B9C2, 0xFF3E2230, 0xFF71505F, 0xFF9C7D89, 0xFFD1495B, 0xFFFFFFFF, 0xFF2E8B57, 0xFFFFF5F7),
+    // 9 Forest
+    pal(true, 0xFF111A14, 0xFF0B120D, 0xFF17241B, 0xFF223428, 0xFF2E4636, 0xFFE8F1E4, 0xFFAFC4A8, 0xFF7C9474, 0xFFE0B04A, 0xFF111A14, 0xFF9BE870, 0xFF15201A),
+    // 10 Studio grey
+    pal(false, 0xFFE9EBEF, 0xFFDDE0E6, 0xFFF7F8FA, 0xFFD3D7DF, 0xFFBCC2CD, 0xFF1E222A, 0xFF4E5562, 0xFF7C8390, 0xFF2E6FD8, 0xFFFFFFFF, 0xFF1E7A2C, 0xFFF3F4F7),
+)
+
+/** Background + accent of every theme option, for the settings swatches. */
+fun themeSwatch(i: Int, systemDark: Boolean): Palette = when (i) {
+    0 -> if (systemDark) DarkPalette else LightPalette
+    1 -> DarkPalette
+    2 -> LightPalette
+    else -> ExtraPalettes.getOrElse(i - 3) { DarkPalette }
+}
+
 val LocalPalette = staticCompositionLocalOf { DarkPalette }
 
 /** Shorthand: `P.text`, `P.bg` … inside composables. */
@@ -106,10 +139,16 @@ val P: Palette
 fun CassetteTheme(content: @Composable () -> Unit) {
     val ver by net.iegy.cassette.core.Prefs.version.collectAsState()
     val system = isSystemInDarkTheme()
-    val dark = remember(ver, system) {
-        when (net.iegy.cassette.core.Prefs.theme) { 1 -> true; 2 -> false; else -> system }
+    val pal = remember(ver, system) { themeSwatch(net.iegy.cassette.core.Prefs.theme, system) }
+    val dark = pal.dark
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) androidx.compose.runtime.SideEffect {
+        (view.context as? android.app.Activity)?.window?.let { w ->
+            androidx.core.view.WindowCompat.getInsetsController(w, view).apply {
+                isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark
+            }
+        }
     }
-    val pal = if (dark) DarkPalette else LightPalette
     val scheme = if (dark) darkColorScheme(
         primary = pal.accent, onPrimary = pal.onAccent, secondary = Color(0xFFC9C7E2),
         background = pal.bg, surface = pal.surface, surfaceVariant = pal.chip,
