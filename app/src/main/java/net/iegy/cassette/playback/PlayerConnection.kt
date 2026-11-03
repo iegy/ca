@@ -63,6 +63,7 @@ object PlayerConnection {
     private val _state = MutableStateFlow(DeckState())
     val state: StateFlow<DeckState> = _state
     private var ticker: Job? = null
+    @Volatile private var segmentGuardUntil = 0L
     private var sleepJob: Job? = null
     private var pending: (() -> Unit)? = null
     private var connecting = false
@@ -99,8 +100,15 @@ object PlayerConnection {
             while (isActive) {
                 val c = controller
                 if (c != null) {
+                    val s0 = _state.value
+                    // Guard: right after jumping back to A the player still reports the old position for a moment.
+                    if (s0.abB > 0 && s0.abA >= 0 && !s0.memoWaiting && System.currentTimeMillis() > segmentGuardUntil &&
+                        c.currentPosition >= s0.abB) {
+                        segmentGuardUntil = System.currentTimeMillis() + 900
+                        onSegmentEnd(c, s0)
+                    }
+                    // Re-read: onSegmentEnd may have just changed the repeat counter / markers.
                     val s = _state.value
-                    if (s.abB > 0 && s.abA >= 0 && !s.memoWaiting && c.currentPosition >= s.abB) onSegmentEnd(c, s)
                     _state.value = s.copy(
                         positionMs = c.currentPosition.coerceAtLeast(0),
                         durationMs = c.duration.takeIf { it != C.TIME_UNSET } ?: 0,
@@ -165,6 +173,7 @@ object PlayerConnection {
     /** End of the A-B segment: loop, pause-and-repeat for memorisation, or move to the next passage. */
     private fun onSegmentEnd(c: MediaController, s: DeckState) {
         if (s.memoCount == 0) { c.seekTo(s.abA); return }
+        // Jump back first (also while the pause runs), so a stray tick can't count the same end twice.
         val done = s.memoDone + 1
         if (s.memoCount < 0 || done < s.memoCount) {
             if (s.memoGapSec > 0) {
@@ -172,6 +181,7 @@ object PlayerConnection {
                 _state.value = s.copy(memoDone = done, memoWaiting = true)
                 scope.launch {
                     delay(s.memoGapSec * 1000L)
+                    segmentGuardUntil = System.currentTimeMillis() + 900
                     controller?.let { it.seekTo(s.abA); it.play() }
                     _state.value = _state.value.copy(memoWaiting = false)
                 }
@@ -187,7 +197,11 @@ object PlayerConnection {
             else if (s.memoGapSec > 0) {
                 c.pause()
                 _state.value = s.copy(abA = s.abB, abB = (s.abB + len).coerceAtMost(dur), memoDone = 0, memoWaiting = true)
-                scope.launch { delay(s.memoGapSec * 1000L); controller?.play(); _state.value = _state.value.copy(memoWaiting = false) }
+                scope.launch {
+                    delay(s.memoGapSec * 1000L)
+                    segmentGuardUntil = System.currentTimeMillis() + 900
+                    controller?.play(); _state.value = _state.value.copy(memoWaiting = false)
+                }
             } else _state.value = s.copy(abA = s.abB, abB = (s.abB + len).coerceAtMost(dur), memoDone = 0)
         } else {
             _state.value = s.copy(abA = -1, abB = -1, memoDone = 0)
@@ -198,12 +212,16 @@ object PlayerConnection {
     fun markB() {
         val c = controller ?: return
         val s = _state.value
-        if (s.abA >= 0 && c.currentPosition > s.abA + 500) { _state.value = s.copy(abB = c.currentPosition, memoDone = 0); c.seekTo(s.abA) }
+        if (s.abA >= 0 && c.currentPosition > s.abA + 500) {
+            segmentGuardUntil = System.currentTimeMillis() + 900
+            _state.value = s.copy(abB = c.currentPosition, memoDone = 0)
+            c.seekTo(s.abA)
+        }
     }
     fun setMemo(count: Int = _state.value.memoCount, gapSec: Int = _state.value.memoGapSec, advance: Boolean = _state.value.memoAdvance) {
         _state.value = _state.value.copy(memoCount = count, memoGapSec = gapSec, memoAdvance = advance, memoDone = 0)
     }
-    fun clearMemo() { _state.value = _state.value.copy(abA = -1, abB = -1, memoDone = 0, memoWaiting = false) }
+    fun clearMemo() { _state.value = _state.value.copy(abA = -1, abB = -1, memoDone = 0, memoWaiting = false, memoCount = 0) }
 
     fun play(ctx: Context, list: List<Playable>, start: Int = 0, startPosMs: Long = 0) {
         if (list.isEmpty()) return
