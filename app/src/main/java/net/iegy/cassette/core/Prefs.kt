@@ -118,6 +118,10 @@ object Prefs {
     var playlists: List<String>
         get() = s("m3u_list", "").split('\n').filter { it.isNotBlank() }
         set(v) = put { putString("m3u_list", v.joinToString("\n")) }
+    /** Library folders scanned on Windows (Android uses MediaStore and ignores this). */
+    var libraryFolders: List<String>
+        get() = s("lib_folders", "").split('\n').filter { it.isNotBlank() }
+        set(v) = put { putString("lib_folders", v.distinct().joinToString("\n")) }
     var servers: List<String>
         get() = s("servers", "").split('\n').filter { it.isNotBlank() }
         set(v) = put { putString("servers", v.joinToString("\n")) }

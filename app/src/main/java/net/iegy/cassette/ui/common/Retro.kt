@@ -141,14 +141,7 @@ fun CassetteTheme(content: @Composable () -> Unit) {
     val system = isSystemInDarkTheme()
     val pal = remember(ver, system) { themeSwatch(net.iegy.cassette.core.Prefs.theme, system) }
     val dark = pal.dark
-    val view = androidx.compose.ui.platform.LocalView.current
-    if (!view.isInEditMode) androidx.compose.runtime.SideEffect {
-        (view.context as? android.app.Activity)?.window?.let { w ->
-            androidx.core.view.WindowCompat.getInsetsController(w, view).apply {
-                isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark
-            }
-        }
-    }
+    SystemBars(dark)
     val scheme = if (dark) darkColorScheme(
         primary = pal.accent, onPrimary = pal.onAccent, secondary = Color(0xFFC9C7E2),
         background = pal.bg, surface = pal.surface, surfaceVariant = pal.chip,

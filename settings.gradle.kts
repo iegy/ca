@@ -7,3 +7,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Cassette"
 include(":app")
+include(":desktop")

@@ -278,4 +278,20 @@
     <string name="theme_rose">وردي</string>
     <string name="theme_forest">غابة</string>
     <string name="theme_studio">استوديو</string>
+
+    <string name="copied">اتنسخ — الصقه في أي مكان</string>
+    <string name="cast_searching">بدوّر على شاشات…</string>
+    <string name="cast_stop">وقف البث</string>
+    <string name="lib_add">ضيف للمكتبة</string>
+    <string name="lib_added">اتضاف للمكتبة</string>
+    <string name="lib_removed">اتشال من المكتبة</string>
+    <string name="lib_folders">مجلدات المكتبة</string>
+    <string name="drives">الأقراص</string>
+    <string name="folders">المجلدات</string>
+    <string name="net_path">مجلد على الشبكة</string>
+    <string name="vault_pin_create">اختار رقم سري للخزنة (٤ أرقام أو أكتر)</string>
+    <string name="vault_pin_again">الرقم السري تاني</string>
+    <string name="vault_pin_short">٤ أرقام على الأقل</string>
+    <string name="vault_pin_mismatch">الرقمين مش زي بعض</string>
+    <string name="vault_pin_wrong">رقم سري غلط</string>
 </resources>

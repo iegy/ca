@@ -4,7 +4,7 @@ name: Build & Release
 on:
   push:
     branches: [main]
-    paths: ["app/build.gradle.kts", "CHANGELOG.md"]
+    paths: ["app/build.gradle.kts", "CHANGELOG.md", "desktop/build.gradle.kts"]
   workflow_dispatch:
 
 jobs:
@@ -55,3 +55,66 @@ jobs:
           else
             gh release create "$TAG" out/*.apk --repo iegy/mp --target main --title "Cassette $TAG" --notes-file CHANGELOG.md --latest
           fi
+
+  # Cassette for Windows: installer + portable zip, with both engines (libVLC = Mo2, libmpv = Mo1) inside.
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Fetch Mo2 (libVLC for Windows)
+        run: |
+          set -euo pipefail
+          BASE=https://download.videolan.org/pub/videolan/vlc/last/win64/
+          ZIP=$(curl -fsSL "$BASE" | grep -oE 'vlc-[0-9.]+-win64\.zip' | head -1)
+          echo "VLC: $ZIP"
+          curl -fsSL -o vlc.zip "$BASE$ZIP"
+          7z x -y -ovlc-x vlc.zip >/dev/null
+          SRC=$(ls -d vlc-x/vlc-*)
+          DST=desktop/resources/windows/vlc
+          mkdir -p "$DST"
+          cp "$SRC/libvlc.dll" "$SRC/libvlccore.dll" "$DST/"
+          cp -r "$SRC/plugins" "$DST/"
+          # The deck and the VHS player are our own UI: VLC's own interfaces are not needed.
+          rm -rf "$DST/plugins/gui" "$DST/plugins/control"
+          du -sh "$DST"
+      - name: Fetch Mo1 (libmpv for Windows)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          URL=$(gh api repos/shinchiro/mpv-winbuild-cmake/releases/latest --jq '.assets[] | select(.name | test("^mpv-dev-x86_64-[0-9]{8}-git-[0-9a-f]+\\.7z$")) | .browser_download_url' | head -1)
+          echo "mpv: $URL"
+          curl -fsSL -o mpv.7z "$URL"
+          7z x -y -ompv-x mpv.7z >/dev/null
+          mkdir -p desktop/resources/windows/mpv
+          cp mpv-x/libmpv-2.dll desktop/resources/windows/mpv/
+          ls -la desktop/resources/windows/mpv
+      - name: Build installer and portable app
+        run: ./gradlew :desktop:packageExe :desktop:createDistributable --no-daemon
+      - name: Rename
+        run: |
+          set -euo pipefail
+          V=$(grep versionName app/build.gradle.kts | head -1 | sed 's/.*"\(.*\)".*/\1/')
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+          mkdir out
+          cp desktop/build/compose/binaries/main/exe/*.exe "out/Cassette-$V-Windows-x64-Setup.exe"
+          (cd desktop/build/compose/binaries/main/app && 7z a -tzip "$GITHUB_WORKSPACE/out/Cassette-$V-Windows-x64-Portable.zip" Cassette >/dev/null)
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: cassette-windows, path: out/* }
+      - name: Publish to public repo iegy/mp
+        env:
+          GH_TOKEN: ${{ secrets.MP_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="v$VERSION"
+          for i in 1 2 3 4 5 6; do gh release view "$TAG" --repo iegy/mp >/dev/null 2>&1 && break; sleep 20; done
+          gh release upload "$TAG" out/* --repo iegy/mp --clobber

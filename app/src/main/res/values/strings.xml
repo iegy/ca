@@ -278,4 +278,20 @@
     <string name="theme_rose">Rose</string>
     <string name="theme_forest">Forest</string>
     <string name="theme_studio">Studio</string>
+
+    <string name="copied">Copied — paste it anywhere</string>
+    <string name="cast_searching">Looking for TVs…</string>
+    <string name="cast_stop">Stop casting</string>
+    <string name="lib_add">Add to library</string>
+    <string name="lib_added">Added to the library</string>
+    <string name="lib_removed">Removed from the library</string>
+    <string name="lib_folders">Library folders</string>
+    <string name="drives">Drives</string>
+    <string name="folders">Folders</string>
+    <string name="net_path">Network folder</string>
+    <string name="vault_pin_create">Choose a PIN for the vault (4 digits or more)</string>
+    <string name="vault_pin_again">PIN again</string>
+    <string name="vault_pin_short">At least 4 digits</string>
+    <string name="vault_pin_mismatch">The two PINs differ</string>
+    <string name="vault_pin_wrong">Wrong PIN</string>
 </resources>
