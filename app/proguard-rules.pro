@@ -1,0 +1,6 @@
+-keep class org.videolan.libvlc.** { *; }
+-keep class org.videolan.medialibrary.** { *; }
+-keep class androidx.media3.decoder.ffmpeg.** { *; }
+-keep class net.iegy.cassette.cast.CastOptionsProvider { *; }
+-dontwarn org.videolan.**
+-dontwarn com.google.errorprone.annotations.**

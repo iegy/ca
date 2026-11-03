@@ -1,0 +1,266 @@
+package net.iegy.cassette.ui.common
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** Piano-key style transport button that physically sinks when pressed and can stay latched. */
+@Composable
+fun MechKey(
+    label: String,
+    icon: ImageVector,
+    skin: DeckSkin,
+    modifier: Modifier = Modifier,
+    latched: Boolean = false,
+    width: Dp = 64.dp,
+    height: Dp = 40.dp,
+    onLongPress: (() -> Unit)? = null,
+    onRelease: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    var pressed by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val depth by animateDpAsState(if (pressed) 5.dp else if (latched) 3.dp else 0.dp, spring(stiffness = 2200f), label = "key")
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, color = skin.keyText.copy(alpha = 0.75f), fontSize = 9.sp, fontFamily = RetroFonts.brand, letterSpacing = 1.sp)
+        Box(
+            Modifier
+                .width(width).height(height + 6.dp)
+                .pointerInput(onLongPress) {
+                    detectTapGestures(
+                        onPress = {
+                            pressed = true
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            Clicker.click()
+                            tryAwaitRelease()
+                            pressed = false
+                            onRelease?.invoke()
+                        },
+                        onLongPress = onLongPress?.let { lp -> { lp() } },
+                        onTap = { onClick() },
+                    )
+                }
+        ) {
+            // Key well / shadow.
+            Box(
+                Modifier.fillMaxWidth().height(height).offset(y = 6.dp)
+                    .clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha = 0.45f))
+            )
+            Box(
+                Modifier.fillMaxWidth().height(height).offset(y = depth)
+                    .shadow(if (pressed) 1.dp else 3.dp, RoundedCornerShape(7.dp))
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            if (latched) listOf(skin.accent, skin.accent.copy(red = skin.accent.red * 0.85f))
+                            else listOf(skin.key, skin.key.copy(alpha = 1f).let { Color(it.red * 0.86f, it.green * 0.86f, it.blue * 0.9f) })
+                        )
+                    )
+                    .border(1.dp, Color.Black.copy(alpha = 0.25f), RoundedCornerShape(7.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, label, tint = if (latched) Color(0xFF2A1A05) else skin.keyText, modifier = Modifier.size(22.dp))
+            }
+        }
+    }
+}
+
+/** Mechanical wheel counter showing mm:ss (or h:mm:ss). */
+@Composable
+fun TapeCounter(ms: Long, modifier: Modifier = Modifier, ink: Color = Color.White) {
+    val t = (ms / 1000).coerceAtLeast(0)
+    val digits = if (t >= 3600) String.format("%d%02d%02d", t / 3600, (t % 3600) / 60, t % 60)
+    else String.format("%02d%02d", t / 60, t % 60)
+    Row(
+        modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF111114))
+            .border(2.dp, Color(0xFF3A3A40), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        digits.forEachIndexed { i, c ->
+            if ((digits.length == 4 && i == 2) || (digits.length == 5 && (i == 1 || i == 3))) {
+                Text(":", color = ink.copy(alpha = 0.7f), fontSize = 18.sp, fontFamily = RetroFonts.vcr)
+            }
+            Box(
+                Modifier.padding(horizontal = 1.dp).width(16.dp).height(26.dp).clip(RoundedCornerShape(2.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF2A2A2E), Color(0xFF050506), Color(0xFF2A2A2E)))),
+                contentAlignment = Alignment.Center,
+            ) { Text(c.toString(), color = ink, fontSize = 20.sp, fontFamily = RetroFonts.vcr, textAlign = TextAlign.Center) }
+        }
+    }
+}
+
+@Composable
+fun Led(on: Boolean, color: Color = Color(0xFFFF8A3D), size: Dp = 12.dp) {
+    val a by animateFloatAsState(if (on) 1f else 0.18f, label = "led")
+    Canvas(Modifier.size(size)) {
+        drawCircle(Color.Black.copy(alpha = 0.5f), radius = this.size.minDimension / 2)
+        drawCircle(
+            Brush.radialGradient(listOf(Color.White.copy(alpha = a), color.copy(alpha = a), color.copy(alpha = a * 0.4f))),
+            radius = this.size.minDimension / 2 - 1.5f,
+        )
+        if (on) drawCircle(color.copy(alpha = 0.25f), radius = this.size.minDimension)
+    }
+}
+
+/** Analogue VU meter with a damped needle. */
+@Composable
+fun VuMeter(level: Float, label: String, modifier: Modifier = Modifier, face: Color = Color(0xFFF3E3B5)) {
+    val needle by animateFloatAsState(level.coerceIn(0f, 1.1f), spring(dampingRatio = 0.55f, stiffness = 260f), label = "vu")
+    Canvas(modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF16161A)).padding(3.dp)) {
+        val w = size.width; val h = size.height
+        drawRoundRect(Brush.verticalGradient(listOf(face, face.copy(red = face.red * 0.92f, green = face.green * 0.88f))), cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f))
+        val pivot = Offset(w / 2, h * 1.18f)
+        val r = h * 0.98f
+        // Scale arc: green zone then red zone.
+        val start = -140f; val sweep = 100f
+        drawArc(Color(0xFF2B2B2B), start, sweep * 0.72f, false, Offset(pivot.x - r * 0.86f, pivot.y - r * 0.86f), Size(r * 1.72f, r * 1.72f), style = Stroke(2.2f))
+        drawArc(Color(0xFFD7262E), start + sweep * 0.72f, sweep * 0.28f, false, Offset(pivot.x - r * 0.86f, pivot.y - r * 0.86f), Size(r * 1.72f, r * 1.72f), style = Stroke(5f))
+        for (i in 0..10) {
+            val ang = Math.toRadians((start + sweep * i / 10f).toDouble())
+            val o = Offset(pivot.x + (r * 0.86f * cos(ang)).toFloat(), pivot.y + (r * 0.86f * sin(ang)).toFloat())
+            val inner = Offset(pivot.x + (r * 0.78f * cos(ang)).toFloat(), pivot.y + (r * 0.78f * sin(ang)).toFloat())
+            drawLine(if (i >= 8) Color(0xFFD7262E) else Color(0xFF2B2B2B), inner, o, 1.6f)
+        }
+        val a = Math.toRadians((start + sweep * needle.coerceIn(0f, 1.05f)).toDouble())
+        val tip = Offset(pivot.x + (r * 0.95f * cos(a)).toFloat(), pivot.y + (r * 0.95f * sin(a)).toFloat())
+        drawLine(Color(0xFF151515), pivot, tip, 2.4f, cap = StrokeCap.Round)
+        drawRect(Color(0xFF1A1A1A), Offset(0f, h * 0.84f), Size(w, h * 0.16f))
+    }
+    Box(modifier, contentAlignment = Alignment.BottomCenter) {
+        Text(label, color = Color(0xFFDDDDDD), fontSize = 8.sp, fontFamily = RetroFonts.brand, modifier = Modifier.padding(bottom = 0.dp))
+    }
+}
+
+/** Vertical fader with a ribbed thumb. */
+@Composable
+fun Fader(value: Float, onChange: (Float) -> Unit, skin: DeckSkin, modifier: Modifier = Modifier) {
+    Box(
+        modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF26262B))
+            .pointerInput(Unit) {
+                detectVerticalDragGestures { change, _ ->
+                    onChange((1f - change.position.y / size.height).coerceIn(0f, 1f))
+                }
+            }
+            .pointerInput(Unit) { detectTapGestures { onChange((1f - it.y / size.height).coerceIn(0f, 1f)) } },
+    ) {
+        Canvas(Modifier.fillMaxSize().padding(vertical = 10.dp)) {
+            val cx = size.width / 2
+            drawLine(Color.Black, Offset(cx, 0f), Offset(cx, size.height), 6f, StrokeCap.Round)
+            for (i in 0..10) {
+                val y = size.height * i / 10f
+                drawLine(Color.White.copy(alpha = 0.35f), Offset(cx + 10f, y), Offset(cx + (if (i % 5 == 0) 22f else 16f), y), 1.5f)
+            }
+            val y = size.height * (1f - value)
+            drawRoundRect(Color(0xFF0E0E10), Offset(cx - 18f, y - 22f), Size(36f, 44f), androidx.compose.ui.geometry.CornerRadius(6f))
+            for (k in -2..2) drawLine(Color(0xFF6A6A72), Offset(cx - 13f, y + k * 7f), Offset(cx + 13f, y + k * 7f), 2f)
+            drawLine(skin.accent, Offset(cx - 13f, y), Offset(cx + 13f, y), 3f)
+        }
+    }
+}
+
+@Composable
+fun RoundKey(color: Color, label: String, modifier: Modifier = Modifier, size: Dp = 40.dp, onClick: () -> Unit) {
+    var pressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (pressed) 0.9f else 1f, label = "round")
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(
+            Modifier.size(size).pointerInput(Unit) {
+                detectTapGestures(onPress = { pressed = true; Clicker.click(); tryAwaitRelease(); pressed = false }, onTap = { onClick() })
+            }
+        ) {
+            val r = this.size.minDimension / 2 * scale
+            drawCircle(Color.Black.copy(alpha = 0.45f), r + 3f, center.copy(y = center.y + 3f))
+            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f), color, color.copy(red = color.red * 0.7f, green = color.green * 0.7f)), center = Offset(center.x - r / 3, center.y - r / 3), radius = r * 1.4f), r)
+            drawCircle(Color.Black.copy(alpha = 0.25f), r, style = Stroke(2f))
+        }
+        Text(label, fontSize = 9.sp, fontFamily = RetroFonts.brand, color = Color.Black.copy(alpha = 0.6f), letterSpacing = 1.sp)
+    }
+}
+
+/** Decorative Phillips screw. */
+@Composable
+fun Screw(modifier: Modifier = Modifier, size: Dp = 10.dp, angle: Float = 30f) {
+    Canvas(modifier.size(size)) {
+        val r = this.size.minDimension / 2
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFE8E8EC), Color(0xFF8C8C94))), r)
+        drawCircle(Color.Black.copy(alpha = 0.35f), r, style = Stroke(1f))
+        rotate(angle) {
+            drawLine(Color(0xFF55555C), Offset(center.x - r * 0.6f, center.y), Offset(center.x + r * 0.6f, center.y), 1.8f)
+            drawLine(Color(0xFF55555C), Offset(center.x, center.y - r * 0.6f), Offset(center.x, center.y + r * 0.6f), 1.8f)
+        }
+    }
+}
+
+/** LCD style scrolling text strip. */
+@Composable
+fun LcdStrip(text: String, color: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFF0B0F0A))
+            .border(1.dp, Color(0xFF2E3A2B), RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text, color = color, fontFamily = RetroFonts.vcr, fontSize = 18.sp, maxLines = 1,
+            modifier = Modifier.fillMaxWidth().then(Modifier.basicMarqueeSafe()),
+        )
+    }
+}
+
+fun Modifier.basicMarqueeSafe(): Modifier = this.basicMarquee(iterations = Int.MAX_VALUE)
+
+@Suppress("unused")
+private fun polar(c: Offset, r: Float, deg: Float) = Offset(c.x + r * cos(deg * PI / 180).toFloat(), c.y + r * sin(deg * PI / 180).toFloat())
+
+@Composable
+fun Spacer6() = androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
+
+@Composable
+fun KeyRow(content: @Composable () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { content() }

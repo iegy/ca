@@ -1,0 +1,512 @@
+package net.iegy.cassette.video
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.util.UnstableApi
+import kotlinx.coroutines.delay
+import net.iegy.cassette.R
+import net.iegy.cassette.cast.CastButton
+import net.iegy.cassette.core.Formats
+import net.iegy.cassette.core.Prefs
+import net.iegy.cassette.ui.common.RetroFonts
+import net.iegy.cassette.ui.common.VcrGreen
+import net.iegy.cassette.ui.common.basicMarqueeSafe
+import kotlin.math.abs
+
+private val Amber = Color(0xFFF2A93B)
+private val vcrStyle = TextStyle(fontFamily = RetroFonts.vcr, color = VcrGreen, shadow = Shadow(Color.Black, Offset(2f, 2f), 2f))
+
+@OptIn(UnstableApi::class)
+@Composable
+fun VideoScreen(act: VideoPlayerActivity) {
+    var controls by remember { mutableStateOf(true) }
+    var locked by remember { mutableStateOf(false) }
+    var lastTouch by remember { mutableStateOf(System.currentTimeMillis()) }
+    var gestureText by remember { mutableStateOf<String?>(null) }
+    var seekPreview by remember { mutableStateOf<Long?>(null) }
+    var sheet by remember { mutableIntStateOf(0) } // 0 none, 1 audio, 2 subs, 3 more
+    var crt by remember { mutableStateOf(Prefs.crtFilter) }
+    var vcrState by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(lastTouch, controls, act.isPlaying) {
+        if (controls && act.isPlaying) { delay(3500); controls = false }
+    }
+    LaunchedEffect(act.isPlaying, act.buffering) {
+        vcrState = when { act.buffering -> "◌ LOADING"; act.isPlaying -> "PLAY ▶"; else -> "PAUSE ❚❚" }
+        delay(2500); vcrState = null
+    }
+    LaunchedEffect(act.osdMessage) { if (act.osdMessage != null) { delay(1600); act.osdMessage = null } }
+    LaunchedEffect(gestureText) { if (gestureText != null && seekPreview == null) { delay(900); gestureText = null } }
+    LaunchedEffect(act.resumedFrom) { if (act.resumedFrom > 0) { delay(6000); act.resumedFrom = 0 } }
+
+    BackHandler(locked) { }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(factory = { act.host }, modifier = Modifier.fillMaxSize())
+        if (crt && !act.inPip) CrtOverlay()
+
+        if (!act.inPip) {
+            // Gesture surface: tap / double tap / swipe seek / brightness / volume / pinch zoom.
+            Box(
+                Modifier.fillMaxSize()
+                    .pointerInput(locked) {
+                        detectTapGestures(
+                            onTap = { controls = !controls; lastTouch = System.currentTimeMillis() },
+                            onDoubleTap = { p ->
+                                if (locked) return@detectTapGestures
+                                val step = Prefs.seekStep * 1000L
+                                when {
+                                    p.x < size.width * 0.35f -> { act.seekBy(-step); gestureText = "◀◀ ${Prefs.seekStep}s" }
+                                    p.x > size.width * 0.65f -> { act.seekBy(step); gestureText = "${Prefs.seekStep}s ▶▶" }
+                                    else -> act.togglePlay()
+                                }
+                            },
+                        )
+                    }
+                    .pointerInput(locked) {
+                        if (locked) return@pointerInput
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            var mode = 0
+                            val startPos = act.position
+                            val startBright = act.brightness()
+                            val startVol = act.volume()
+                            var pinchStart = 0f
+                            var zoom = 1f
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val pressed = ev.changes.filter { it.pressed }
+                                if (pressed.isEmpty()) break
+                                if (pressed.size >= 2) {
+                                    mode = 4
+                                    val d = (pressed[0].position - pressed[1].position).getDistance()
+                                    if (pinchStart == 0f) pinchStart = d
+                                    zoom = d / pinchStart
+                                    gestureText = if (zoom > 1f) "⤢ ZOOM" else "⤡ FIT"
+                                    pressed.forEach { it.consume() }
+                                    continue
+                                }
+                                if (mode == 4) continue
+                                val c = pressed[0]
+                                val dx = c.position.x - down.position.x
+                                val dy = c.position.y - down.position.y
+                                if (mode == 0 && (abs(dx) > viewConfiguration.touchSlop * 1.5f || abs(dy) > viewConfiguration.touchSlop * 1.5f)) {
+                                    mode = if (abs(dx) > abs(dy)) 1 else if (down.position.x < size.width / 2) 2 else 3
+                                }
+                                when (mode) {
+                                    1 -> {
+                                        val span = minOf(act.duration.takeIf { it > 0 } ?: 120_000L, 180_000L)
+                                        val target = (startPos + (dx / size.width * span).toLong()).coerceIn(0, maxOf(act.duration, 0))
+                                        seekPreview = target
+                                        val delta = (target - startPos) / 1000
+                                        gestureText = "${if (delta >= 0) "+" else ""}${delta}s  ${Formats.time(target)}"
+                                    }
+                                    2 -> {
+                                        val v = (startBright - dy / size.height * 1.4f).coerceIn(0.01f, 1f)
+                                        act.setBrightness(v); gestureText = "☀ ${(v * 100).toInt()}%"
+                                    }
+                                    3 -> {
+                                        val v = (startVol - dy / size.height * 1.4f).coerceIn(0f, 1f)
+                                        act.setVolume(v); gestureText = "🔊 ${(v * 100).toInt()}%"
+                                    }
+                                }
+                                if (mode != 0) c.consume()
+                            }
+                            when (mode) {
+                                1 -> seekPreview?.let { act.seekTo(it) }
+                                4 -> act.setScaleMode(if (zoom > 1.12f) ScaleMode.CROP else if (zoom < 0.9f) ScaleMode.FIT else act.scale)
+                            }
+                            seekPreview = null
+                        }
+                    }
+            )
+
+            // VCR on-screen display.
+            if (Prefs.vcrOsd) {
+                vcrState?.let {
+                    Text(it, style = vcrStyle, fontSize = 30.sp, modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(28.dp))
+                }
+            }
+            (gestureText ?: act.osdMessage)?.let {
+                Text(
+                    it, style = vcrStyle.copy(color = Color.White), fontSize = 34.sp,
+                    modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 18.dp, vertical = 6.dp),
+                )
+            }
+            if (act.buffering && !act.isPlaying) {
+                Text("◌", style = vcrStyle, fontSize = 48.sp, modifier = Modifier.align(Alignment.Center))
+            }
+
+            AnimatedVisibility(controls && !locked, enter = fadeIn(), exit = fadeOut()) {
+                Controls(act, crt, onCrt = { crt = it; Prefs.crtFilter = it }, onLock = { locked = true; controls = false }, openSheet = { sheet = it; lastTouch = System.currentTimeMillis() })
+            }
+            if (locked && controls) {
+                IconButton(
+                    onClick = { locked = false },
+                    modifier = Modifier.align(Alignment.CenterStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp)
+                        .size(56.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)),
+                ) { Icon(Icons.Default.Lock, null, tint = Amber) }
+            }
+
+            if (act.resumedFrom > 0) {
+                Text(
+                    stringResource(R.string.resumed_from, Formats.time(act.resumedFrom)),
+                    style = vcrStyle.copy(color = Color.White), fontSize = 22.sp,
+                    modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 110.dp)
+                        .clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.65f))
+                        .clickable { act.seekTo(0); act.resumedFrom = 0 }.padding(horizontal = 14.dp, vertical = 6.dp),
+                )
+            }
+
+            act.errorText?.let { msg ->
+                Column(
+                    Modifier.align(Alignment.Center).padding(24.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xEE1B1A1F)).padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("TRACKING ERROR", style = vcrStyle.copy(color = Color(0xFFFF6B6B)), fontSize = 28.sp)
+                    Text(msg, color = Color.White, fontSize = 13.sp, fontFamily = RetroFonts.ui)
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TextBtn(stringResource(R.string.try_other_engine)) { act.errorText = null; act.switchEngine() }
+                        TextBtn(stringResource(R.string.close)) { act.finish() }
+                    }
+                }
+            }
+        }
+    }
+
+    if (sheet != 0) TracksAndMoreSheet(act, sheet, crt, { crt = it; Prefs.crtFilter = it }) { sheet = 0 }
+}
+
+@Composable
+private fun TextBtn(text: String, onClick: () -> Unit) {
+    Text(
+        text, color = Color(0xFF1B1A1F), fontFamily = RetroFonts.brand, fontSize = 18.sp,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Amber).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp),
+    )
+}
+
+@Composable
+private fun CrtOverlay() {
+    Canvas(Modifier.fillMaxSize()) {
+        var y = 0f
+        while (y < size.height) { drawRect(Color.Black.copy(alpha = 0.16f), Offset(0f, y), Size(size.width, 1.5f)); y += 4f }
+        drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)), center, size.maxDimension * 0.72f))
+    }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun Controls(act: VideoPlayerActivity, crt: Boolean, onCrt: (Boolean) -> Unit, onLock: () -> Unit, openSheet: (Int) -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.8f)))))
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 8.dp, vertical = 4.dp)) {
+            // Top bar.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { act.finish() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White) }
+                Text(
+                    act.title, color = Color.White, fontFamily = RetroFonts.ui, fontSize = 16.sp, maxLines = 1,
+                    modifier = Modifier.weight(1f).basicMarqueeSafe(),
+                )
+                Text(
+                    act.engine?.name ?: "", style = vcrStyle, fontSize = 18.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = 0.5f)).clickable { act.switchEngine() }.padding(horizontal = 8.dp),
+                )
+                CastButton(Modifier.size(44.dp))
+                IconButton(onClick = { openSheet(2) }) { Icon(Icons.Default.ClosedCaption, null, tint = Color.White) }
+                IconButton(onClick = { openSheet(1) }) { Icon(Icons.Default.Audiotrack, null, tint = Color.White) }
+                IconButton(onClick = { openSheet(3) }) { Icon(Icons.Default.MoreVert, null, tint = Color.White) }
+            }
+            Spacer(Modifier.weight(1f))
+            // Centre transport.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                Big(Icons.Default.SkipPrevious, 44.dp) { act.previous() }
+                Big(Icons.Default.FastRewind, 44.dp) { act.seekBy(-Prefs.seekStep * 1000L) }
+                Big(if (act.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, 64.dp) { act.togglePlay() }
+                Big(Icons.Default.FastForward, 44.dp) { act.seekBy(Prefs.seekStep * 1000L) }
+                Big(Icons.Default.SkipNext, 44.dp) { act.next() }
+            }
+            Spacer(Modifier.weight(1f))
+            SeekBar(act)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                Small(Icons.Default.Lock) { onLock() }
+                Chip(act.scale.label) { act.cycleScale() }
+                Chip("×" + String.format("%.2f", act.speed).trimEnd('0').trimEnd('.')) { openSheet(3) }
+                Chip(if (act.abA >= 0 && act.abB < 0) "A-…" else "A-B", act.abA >= 0) { act.abRepeat() }
+                Chip("CRT", crt) { onCrt(!crt) }
+                Small(Icons.Default.ScreenRotation) { act.rotate() }
+                Small(Icons.Default.PictureInPictureAlt) { act.enterPip() }
+                Small(Icons.Default.PhotoCamera) { act.screenshot() }
+                Small(Icons.Default.AspectRatio) { act.cycleScale() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Big(icon: ImageVector, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(size + 16.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f))) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(size))
+    }
+}
+
+@Composable
+private fun Small(icon: ImageVector, onClick: () -> Unit) {
+    IconButton(onClick = onClick) { Icon(icon, null, tint = Color.White) }
+}
+
+@Composable
+private fun Chip(text: String, on: Boolean = false, onClick: () -> Unit) {
+    Text(
+        text, style = vcrStyle.copy(color = if (on) Color(0xFF1B1A1F) else Color.White, shadow = null), fontSize = 18.sp,
+        modifier = Modifier.padding(horizontal = 4.dp).clip(RoundedCornerShape(4.dp))
+            .background(if (on) Amber else Color.White.copy(alpha = 0.12f)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun SeekBar(act: VideoPlayerActivity) {
+    var drag by remember { mutableStateOf<Float?>(null) }
+    val d = act.duration
+    val p = drag ?: if (d > 0) act.position.toFloat() / d else 0f
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(Formats.time((p * d).toLong()), style = vcrStyle.copy(color = Color.White), fontSize = 20.sp)
+        Canvas(
+            Modifier.weight(1f).height(30.dp).padding(horizontal = 10.dp)
+                .pointerInput(d) { detectTapGestures { act.seekTo((it.x / size.width * d).toLong()) } }
+                .pointerInput(d) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { drag = (it.x / size.width).coerceIn(0f, 1f) },
+                        onDragEnd = { drag?.let { f -> act.seekTo((f * d).toLong()) }; drag = null },
+                        onDragCancel = { drag = null },
+                    ) { ch, _ -> drag = (ch.position.x / size.width).coerceIn(0f, 1f); act.seekTo((drag!! * d).toLong(), exact = false) }
+                }
+        ) {
+            val y = size.height / 2
+            drawRect(Color.White.copy(alpha = 0.25f), Offset(0f, y - 3f), Size(size.width, 6f))
+            drawRect(Amber, Offset(0f, y - 3f), Size(size.width * p, 6f))
+            if (d > 0) {
+                if (act.abA >= 0) drawRect(VcrGreen, Offset(size.width * act.abA / d - 2f, y - 10f), Size(4f, 20f))
+                if (act.abB >= 0) drawRect(VcrGreen, Offset(size.width * act.abB / d - 2f, y - 10f), Size(4f, 20f))
+            }
+            drawCircle(Color.White, 11f, Offset(size.width * p, y))
+        }
+        Text(Formats.time(d), style = vcrStyle.copy(color = Color.White), fontSize = 20.sp)
+    }
+}
+
+@OptIn(UnstableApi::class)
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TracksAndMoreSheet(act: VideoPlayerActivity, which: Int, crt: Boolean, onCrt: (Boolean) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { act.addSubtitle(it) } }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Color(0xF21B1A1F)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 26.dp).heightIn(max = 560.dp)) {
+            val v = act.tracksVersion // recompose on track changes
+            when (which) {
+                1 -> {
+                    Header(stringResource(R.string.audio_tracks))
+                    TrackList(act.engine?.audioTracks().orEmpty().also { v }) { act.engine?.selectAudio(it); onDismiss() }
+                    DelayRow(stringResource(R.string.audio_delay), act.audioDelay, act.engine?.supportsDelay == true) { act.setAudioDelayValue(it) }
+                    BoostRow(act)
+                }
+                2 -> {
+                    Header(stringResource(R.string.subtitles))
+                    TrackList(act.engine?.subtitleTracks().orEmpty().also { v }) { act.engine?.selectSubtitle(it); onDismiss() }
+                    TextBtn(stringResource(R.string.add_subtitle)) { picker.launch(arrayOf("*/*")) }
+                    Spacer(Modifier.height(8.dp))
+                    DelayRow(stringResource(R.string.subtitle_delay), act.subDelay, act.engine?.supportsDelay == true) { act.setSubtitleDelay(it) }
+                    SubStyle(act)
+                }
+                else -> {
+                    Header(stringResource(R.string.speed))
+                    var sp by remember { mutableFloatStateOf(act.speed) }
+                    Slider(sp, { sp = (kotlin.math.round(it * 20) / 20f); act.setSpeedValue(sp) }, valueRange = 0.25f..4f,
+                        colors = SliderDefaults.colors(thumbColor = Amber, activeTrackColor = Amber))
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f).forEach { s -> Chip("×$s", s == act.speed) { sp = s; act.setSpeedValue(s) } }
+                    }
+                    Header(stringResource(R.string.sleep_timer))
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        listOf(0, 15, 30, 45, 60, 90).forEach { m ->
+                            Chip(if (m == 0) "OFF" else "${m}m", act.sleepAt > 0 && m > 0) { act.sleepAt = if (m == 0) 0 else System.currentTimeMillis() + m * 60_000L }
+                        }
+                    }
+                    Header(stringResource(R.string.display))
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        act.engine?.scaleModes()?.forEach { m -> Chip(m.label, m == act.scale) { act.setScaleMode(m) } }
+                    }
+                    var osd by remember { mutableStateOf(Prefs.vcrOsd) }
+                    var bg by remember { mutableStateOf(Prefs.bgPlay) }
+                    Toggle(stringResource(R.string.crt_filter), crt, onCrt)
+                    Toggle(stringResource(R.string.vcr_osd), osd) { osd = it; Prefs.vcrOsd = it }
+                    Toggle(stringResource(R.string.bg_play), bg) { bg = it; Prefs.bgPlay = it }
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextBtn(stringResource(R.string.play_as_audio)) { act.playAsAudio() }
+                        TextBtn(stringResource(R.string.switch_engine, if (act.engine?.name == "VLC") "EXO" else "VLC")) { act.switchEngine(); onDismiss() }
+                        TextBtn(stringResource(R.string.cast)) { act.castNow(); onDismiss() }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Header(t: String) = Text(t, color = Amber, fontFamily = RetroFonts.brand, fontSize = 20.sp, letterSpacing = 1.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+
+@Composable
+private fun TrackList(list: List<TrackOption>, onPick: (String) -> Unit) {
+    if (list.isEmpty()) { Text("—", color = Color.Gray); return }
+    LazyColumn(Modifier.heightIn(max = 220.dp)) {
+        items(list, key = { it.id }) { t ->
+            Row(Modifier.fillMaxWidth().clickable { onPick(t.id) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(30.dp)) { if (t.selected) Icon(Icons.Default.Check, null, tint = Amber) }
+                Text(t.label, color = Color.White, fontFamily = RetroFonts.ui, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DelayRow(label: String, value: Long, supported: Boolean, onSet: (Long) -> Unit) {
+    Column {
+        Text(label + if (!supported) "  (VLC)" else "", color = Color.White, fontFamily = RetroFonts.ui, fontSize = 14.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Chip("−0.5s") { onSet(value - 500) }
+            Chip("−0.1s") { onSet(value - 100) }
+            Text(String.format("%+.1fs", value / 1000f), style = vcrStyle, fontSize = 24.sp, modifier = Modifier.padding(horizontal = 8.dp))
+            Chip("+0.1s") { onSet(value + 100) }
+            Chip("+0.5s") { onSet(value + 500) }
+            Chip("0") { onSet(0) }
+        }
+    }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun BoostRow(act: VideoPlayerActivity) {
+    Text(stringResource(R.string.volume_boost, act.boost), color = Color.White, fontFamily = RetroFonts.ui, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+    Slider(act.boost.toFloat(), { act.setBoostValue(it.toInt()) }, valueRange = 100f..200f, colors = SliderDefaults.colors(thumbColor = Amber, activeTrackColor = Amber))
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun SubStyle(act: VideoPlayerActivity) {
+    var size by remember { mutableIntStateOf(Prefs.subSize) }
+    var bg by remember { mutableStateOf(Prefs.subBg) }
+    var color by remember { mutableIntStateOf(Prefs.subColor) }
+    Header(stringResource(R.string.subtitle_style))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Chip("A−") { size = (size - 2).coerceAtLeast(12); Prefs.subSize = size }
+        Text("$size", style = vcrStyle, fontSize = 22.sp, modifier = Modifier.padding(horizontal = 6.dp))
+        Chip("A+") { size = (size + 2).coerceAtMost(48); Prefs.subSize = size }
+        listOf(0xFFFFFFFF, 0xFFFFE066, 0xFF7CFF6B, 0xFF7DF9FF).forEach { c ->
+            Box(
+                Modifier.padding(horizontal = 4.dp).size(26.dp).clip(CircleShape).background(Color(c))
+                    .clickable { color = c.toInt(); Prefs.subColor = c.toInt() }
+                    .then(if (color == c.toInt()) Modifier.background(Color.Transparent) else Modifier)
+            )
+        }
+    }
+    Toggle(stringResource(R.string.sub_background), bg) { bg = it; Prefs.subBg = it }
+    TextBtn(stringResource(R.string.apply_style)) { act.openCurrent(act.position, act.engine?.name) }
+}
+
+@Composable
+private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!value) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Color.White, fontFamily = RetroFonts.ui, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Switch(value, onChange)
+    }
+}
+
+@Suppress("unused") private val unusedIcons = listOf(Icons.Default.Repeat, Icons.Default.LockOpen)

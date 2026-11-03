@@ -1,0 +1,17 @@
+package net.iegy.cassette
+
+import android.app.Application
+import net.iegy.cassette.core.Prefs
+
+class CassetteApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+        Prefs.init(this)
+    }
+
+    companion object {
+        lateinit var instance: CassetteApp
+            private set
+    }
+}

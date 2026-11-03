@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- antenna -->
+    <path android:strokeColor="#FF2E2E33" android:strokeWidth="2.6" android:strokeLineCap="round" android:pathData="M54,35 L54,26"/>
+    <path android:fillColor="#FFF08A24" android:pathData="M50,24 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0"/>
+    <path android:fillColor="#66FFFFFF" android:pathData="M51.6,22.8 a1.4,1.4 0 1,0 2.8,0 a1.4,1.4 0 1,0 -2.8,0"/>
+    <!-- monitor head (Mo) -->
+    <path android:fillColor="#FF55611F" android:pathData="M27,37 h54 a8,8 0 0,1 8,8 v30 a8,8 0 0,1 -8,8 h-54 a8,8 0 0,1 -8,-8 v-30 a8,8 0 0,1 8,-8z"/>
+    <path android:fillColor="#FF7C8A3E" android:pathData="M27,35 h54 a8,8 0 0,1 8,8 v30 a8,8 0 0,1 -8,8 h-54 a8,8 0 0,1 -8,-8 v-30 a8,8 0 0,1 8,-8z"/>
+    <path android:fillColor="#FF15201A" android:pathData="M30,40 h48 a4,4 0 0,1 4,4 v28 a4,4 0 0,1 -4,4 h-48 a4,4 0 0,1 -4,-4 v-28 a4,4 0 0,1 4,-4z"/>
+    <!-- cassette on the screen -->
+    <path android:fillColor="#FFF1EEE8" android:pathData="M37,46 h34 a2.5,2.5 0 0,1 2.5,2.5 v18 a2.5,2.5 0 0,1 -2.5,2.5 h-34 a2.5,2.5 0 0,1 -2.5,-2.5 v-18 a2.5,2.5 0 0,1 2.5,-2.5z"/>
+    <path android:fillColor="#FFC8323B" android:pathData="M37.5,48 h33 v9 h-33z"/>
+    <path android:fillColor="#FF2A2420" android:pathData="M44,56.5 h20 a2.6,2.6 0 0,1 0,5.2 h-20 a2.6,2.6 0 0,1 0,-5.2z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M45.4,59.1 a2.3,2.3 0 1,0 4.6,0 a2.3,2.3 0 1,0 -4.6,0"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M58,59.1 a2.3,2.3 0 1,0 4.6,0 a2.3,2.3 0 1,0 -4.6,0"/>
+    <path android:fillColor="#FFB5B1A8" android:pathData="M43,69 l2,-4 h18 l2,4z"/>
+    <!-- screen shine -->
+    <path android:fillColor="#14FFFFFF" android:pathData="M30,40 h48 a4,4 0 0,1 4,4 v4 h-56 v-4 a4,4 0 0,1 4,-4z"/>
+</vector>

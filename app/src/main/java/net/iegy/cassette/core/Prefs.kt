@@ -1,0 +1,77 @@
+package net.iegy.cassette.core
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Engine choice for a media kind. */
+enum class EngineMode { AUTO, EXO, VLC }
+
+object Prefs {
+    private lateinit var sp: SharedPreferences
+    private val _version = MutableStateFlow(0)
+    /** Bumps whenever any setting changes, so Compose can recompose. */
+    val version: StateFlow<Int> = _version
+
+    fun init(ctx: Context) {
+        sp = ctx.getSharedPreferences("cassette", Context.MODE_PRIVATE)
+        sp.registerOnSharedPreferenceChangeListener { _, _ -> _version.value++ }
+    }
+
+    private fun b(k: String, d: Boolean) = sp.getBoolean(k, d)
+    private fun i(k: String, d: Int) = sp.getInt(k, d)
+    private fun f(k: String, d: Float) = sp.getFloat(k, d)
+    private fun s(k: String, d: String) = sp.getString(k, d) ?: d
+    private fun put(block: SharedPreferences.Editor.() -> Unit) = sp.edit().apply(block).apply()
+
+    var videoEngine: EngineMode
+        get() = runCatching { EngineMode.valueOf(s("video_engine", "AUTO")) }.getOrDefault(EngineMode.AUTO)
+        set(v) = put { putString("video_engine", v.name) }
+    var audioEngine: EngineMode
+        get() = runCatching { EngineMode.valueOf(s("audio_engine", "AUTO")) }.getOrDefault(EngineMode.AUTO)
+        set(v) = put { putString("audio_engine", v.name) }
+    var hwDecoding: Boolean get() = b("hw", true); set(v) = put { putBoolean("hw", v) }
+    var subEncoding: String get() = s("sub_enc", "windows-1256"); set(v) = put { putString("sub_enc", v) }
+    var subSize: Int get() = i("sub_size", 22); set(v) = put { putInt("sub_size", v) }
+    var subColor: Int get() = i("sub_color", 0xFFFFFFFF.toInt()); set(v) = put { putInt("sub_color", v) }
+    var subBg: Boolean get() = b("sub_bg", false); set(v) = put { putBoolean("sub_bg", v) }
+    var subOutline: Boolean get() = b("sub_outline", true); set(v) = put { putBoolean("sub_outline", v) }
+    var subBold: Boolean get() = b("sub_bold", true); set(v) = put { putBoolean("sub_bold", v) }
+    var subMargin: Int get() = i("sub_margin", 8); set(v) = put { putInt("sub_margin", v) }
+    var autoResume: Boolean get() = b("auto_resume", true); set(v) = put { putBoolean("auto_resume", v) }
+    var bgPlay: Boolean get() = b("bg_play", false); set(v) = put { putBoolean("bg_play", v) }
+    var autoPip: Boolean get() = b("auto_pip", true); set(v) = put { putBoolean("auto_pip", v) }
+    var seekStep: Int get() = i("seek_step", 10); set(v) = put { putInt("seek_step", v) }
+    var crtFilter: Boolean get() = b("crt", false); set(v) = put { putBoolean("crt", v) }
+    var vcrOsd: Boolean get() = b("vcr_osd", true); set(v) = put { putBoolean("vcr_osd", v) }
+    var deckSkin: Int get() = i("skin", 0); set(v) = put { putInt("skin", v) }
+    var skipSilence: Boolean get() = b("skip_silence", false); set(v) = put { putBoolean("skip_silence", v) }
+    var clickSound: Boolean get() = b("click", true); set(v) = put { putBoolean("click", v) }
+    var eqEnabled: Boolean get() = b("eq_on", false); set(v) = put { putBoolean("eq_on", v) }
+    var eqBands: FloatArray
+        get() = s("eq", "").split(',').mapNotNull { it.toFloatOrNull() }.toFloatArray()
+            .let { if (it.size == 10) it else FloatArray(10) }
+        set(v) = put { putString("eq", v.joinToString(",")) }
+    var eqPreamp: Float get() = f("eq_pre", 0f); set(v) = put { putFloat("eq_pre", v) }
+    var bassBoost: Int get() = i("bass", 0); set(v) = put { putInt("bass", v) }
+    var lastTab: Int get() = i("tab", 0); set(v) = put { putInt("tab", v) }
+    var lastUpdateCheck: Long get() = sp.getLong("upd_check", 0); set(v) = put { putLong("upd_check", v) }
+
+    fun resumePos(key: String): Long = sp.getLong("pos_" + key.hashCode(), 0L)
+    fun saveResume(key: String, pos: Long, dur: Long) = put {
+        // Forget the position when the item was (almost) finished.
+        if (dur > 0 && pos > dur - 15_000) remove("pos_" + key.hashCode())
+        else if (pos > 5_000) putLong("pos_" + key.hashCode(), pos)
+    }
+
+    var urlHistory: List<String>
+        get() = s("url_hist", "").split('\n').filter { it.isNotBlank() }
+        set(v) = put { putString("url_hist", v.take(30).joinToString("\n")) }
+    var playlists: List<String>
+        get() = s("m3u_list", "").split('\n').filter { it.isNotBlank() }
+        set(v) = put { putString("m3u_list", v.joinToString("\n")) }
+    var servers: List<String>
+        get() = s("servers", "").split('\n').filter { it.isNotBlank() }
+        set(v) = put { putString("servers", v.joinToString("\n")) }
+}
