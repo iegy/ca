@@ -197,8 +197,8 @@ private fun playFrom(ctx: Context, entries: List<Entry>, e: Entry) {
 }
 
 private fun size(b: Long): String = when {
-    b > 1L shl 30 -> String.format("%.1f GB", b / (1L shl 30).toFloat())
-    b > 1L shl 20 -> String.format("%.1f MB", b / (1L shl 20).toFloat())
+    b > 1L shl 30 -> String.format(java.util.Locale.US, "%.1f GB", b / (1L shl 30).toFloat())
+    b > 1L shl 20 -> String.format(java.util.Locale.US, "%.1f MB", b / (1L shl 20).toFloat())
     else -> "${b / 1024} KB"
 }
 

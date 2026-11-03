@@ -48,6 +48,7 @@ import net.iegy.cassette.core.key
 import net.iegy.cassette.playback.PlayerConnection
 import net.iegy.cassette.ui.common.P
 import net.iegy.cassette.ui.common.RetroFonts
+import net.iegy.cassette.ui.common.scrollWithBar
 import net.iegy.cassette.ui.common.handFont
 
 /** Long-press menu for a tape on the rack. */
@@ -61,7 +62,7 @@ fun TapeMenu(tape: Tape, onInsert: (Tape) -> Unit, onDismiss: () -> Unit) {
     val single = tape.key.startsWith("s")
     val uris = if (single) listOf(tape.tracks[tape.start].key()) else tape.tracks.map { it.key() }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = P.sheet) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 26.dp)) {
+        Column(Modifier.fillMaxWidth().scrollWithBar(androidx.compose.foundation.rememberScrollState(), P.accent).padding(horizontal = 18.dp).padding(bottom = 26.dp)) {
             Text(tape.title, color = P.text, fontFamily = handFont(tape.title), fontSize = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(tape.subtitle, color = P.muted, fontSize = 13.sp)
             Spacer(Modifier.height(10.dp))

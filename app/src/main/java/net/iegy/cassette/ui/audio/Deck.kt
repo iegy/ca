@@ -436,7 +436,7 @@ private fun DeckToggles(st: DeckState, sk: DeckSkin, engine: String, uri: String
         Spacer(Modifier.height(3.dp))
         val extra = buildString {
             append(engineLabel(engine))
-            if (st.speed != 1f) append("  ×").append(String.format("%.2f", st.speed))
+            if (st.speed != 1f) append("  ×").append(String.format(java.util.Locale.US, "%.2f", st.speed))
             if (st.sleepAt > 0) append("  ☾").append(((st.sleepAt - System.currentTimeMillis()) / 60000 + 1).coerceAtLeast(0)).append("m")
         }
         Text(extra, color = sk.ink.copy(alpha = 0.6f), fontFamily = RetroFonts.vcr, fontSize = 13.sp)

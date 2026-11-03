@@ -32,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -128,8 +130,8 @@ fun MechKey(
 @Composable
 fun TapeCounter(ms: Long, modifier: Modifier = Modifier, ink: Color = Color.White) {
     val t = (ms / 1000).coerceAtLeast(0)
-    val digits = if (t >= 3600) String.format("%d%02d%02d", t / 3600, (t % 3600) / 60, t % 60)
-    else String.format("%02d%02d", t / 60, t % 60)
+    val digits = if (t >= 3600) String.format(java.util.Locale.US, "%d%02d%02d", t / 3600, (t % 3600) / 60, t % 60)
+    else String.format(java.util.Locale.US, "%02d%02d", t / 60, t % 60)
     Row(
         modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF111114))
             .border(2.dp, Color(0xFF3A3A40), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
@@ -274,3 +276,21 @@ fun Spacer6() = androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
 
 @Composable
 fun KeyRow(content: @Composable () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { content() }
+
+/**
+ * Vertical scrolling with a visible scroll bar, for sheets that don't fit (e.g. phone in landscape).
+ * The bar is drawn in viewport coordinates, so it is applied before verticalScroll.
+ */
+fun Modifier.scrollWithBar(state: androidx.compose.foundation.ScrollState, color: Color): Modifier = this
+    .drawWithContent {
+        drawContent()
+        if (state.maxValue in 1 until Int.MAX_VALUE) {
+            val vh = size.height
+            val total = vh + state.maxValue
+            val th = (vh * vh / total).coerceAtLeast(36f)
+            val ty = state.value.toFloat() / state.maxValue * (vh - th)
+            drawRoundRect(color.copy(alpha = 0.18f), Offset(size.width - 10f, 0f), Size(6f, vh), androidx.compose.ui.geometry.CornerRadius(3f))
+            drawRoundRect(color, Offset(size.width - 10f, ty), Size(6f, th), androidx.compose.ui.geometry.CornerRadius(3f))
+        }
+    }
+    .verticalScroll(state)

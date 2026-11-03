@@ -60,6 +60,7 @@ import net.iegy.cassette.ui.common.Fader
 import net.iegy.cassette.ui.common.P
 import net.iegy.cassette.ui.common.RetroFonts
 import net.iegy.cassette.ui.common.Skins
+import net.iegy.cassette.ui.common.scrollWithBar
 import net.iegy.cassette.ui.common.CassetteTape
 import net.iegy.cassette.ui.common.TapeStyle
 
@@ -71,7 +72,7 @@ fun DeckMenuSheet(sk: DeckSkin, onDismiss: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     val tabs = listOf(R.string.menu_eq, R.string.menu_speed, R.string.menu_timer, R.string.menu_queue, R.string.menu_lyrics, R.string.menu_look)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = P.sheet) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        Column(Modifier.fillMaxWidth().scrollWithBar(rememberScrollState(), sk.accent).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 tabs.forEachIndexed { i, r ->
                     val sel = i == tab
@@ -127,7 +128,7 @@ private fun EqPanel(sk: DeckSkin) {
     ) {
         for (i in 0 until 10) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(String.format("%+.0f", bands[i]), color = sk.accent, fontFamily = RetroFonts.vcr, fontSize = 13.sp)
+                Text(String.format(java.util.Locale.US, "%+.0f", bands[i]), color = sk.accent, fontFamily = RetroFonts.vcr, fontSize = 13.sp)
                 Fader((bands[i] + 12f) / 24f, { v ->
                     val nb = bands.copyOf(); nb[i] = (v * 24f - 12f).let { kotlin.math.round(it * 2) / 2 }
                     bands = nb; saveEq(nb, pre, bass, on)
@@ -137,7 +138,7 @@ private fun EqPanel(sk: DeckSkin) {
             }
         }
     }
-    LabeledSlider(stringResource(R.string.eq_preamp, String.format("%+.1f dB", pre)), (pre + 12f) / 24f, sk) {
+    LabeledSlider(stringResource(R.string.eq_preamp, String.format(java.util.Locale.US, "%+.1f dB", pre)), (pre + 12f) / 24f, sk) {
         pre = it * 24f - 12f; saveEq(bands, pre, bass, on)
     }
     LabeledSlider(stringResource(R.string.eq_bass, "+$bass dB"), bass / 12f, sk) {
@@ -159,11 +160,11 @@ private fun SpeedPanel(sk: DeckSkin) {
     val st by PlayerConnection.state.collectAsState()
     var speed by remember { mutableFloatStateOf(st.speed) }
     var pitch by remember { mutableFloatStateOf(st.pitch) }
-    LabeledSlider(stringResource(R.string.speed_label, String.format("×%.2f", speed)), (speed - 0.25f) / 2.75f, sk) {
+    LabeledSlider(stringResource(R.string.speed_label, String.format(java.util.Locale.US, "×%.2f", speed)), (speed - 0.25f) / 2.75f, sk) {
         speed = (0.25f + it * 2.75f).let { v -> kotlin.math.round(v * 20) / 20 }
         PlayerConnection.setSpeed(speed, pitch)
     }
-    LabeledSlider(stringResource(R.string.pitch_label, String.format("×%.2f", pitch)), (pitch - 0.5f) / 1.5f, sk) {
+    LabeledSlider(stringResource(R.string.pitch_label, String.format(java.util.Locale.US, "×%.2f", pitch)), (pitch - 0.5f) / 1.5f, sk) {
         pitch = (0.5f + it * 1.5f).let { v -> kotlin.math.round(v * 20) / 20 }
         PlayerConnection.setSpeed(speed, pitch)
     }
@@ -235,7 +236,7 @@ private fun QueuePanel(sk: DeckSkin) {
                     .clickable { PlayerConnection.jumpTo(i) }.padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(String.format("%02d", i + 1), color = sk.accent, fontFamily = RetroFonts.vcr, fontSize = 18.sp, modifier = Modifier.width(34.dp))
+                Text(String.format(java.util.Locale.US, "%02d", i + 1), color = sk.accent, fontFamily = RetroFonts.vcr, fontSize = 18.sp, modifier = Modifier.width(34.dp))
                 Column(Modifier.weight(1f)) {
                     Text(q.title, color = P.text, fontFamily = RetroFonts.ui, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(q.artist, color = P.faint, fontFamily = RetroFonts.ui, fontSize = 12.sp, maxLines = 1)

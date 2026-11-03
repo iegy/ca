@@ -101,6 +101,7 @@ import net.iegy.cassette.ui.common.Ltr
 import net.iegy.cassette.ui.common.RetroFonts
 import net.iegy.cassette.ui.common.VcrGreen
 import net.iegy.cassette.ui.common.basicMarqueeSafe
+import net.iegy.cassette.ui.common.scrollWithBar
 import kotlin.math.abs
 
 private val Amber = Color(0xFFF2A93B)
@@ -358,7 +359,7 @@ private fun Controls(act: VideoPlayerActivity, crt: Boolean, onCrt: (Boolean) ->
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 Small(Icons.Default.Lock) { onLock() }
                 Chip(act.scale.label) { act.cycleScale() }
-                Chip("×" + String.format("%.2f", act.speed).trimEnd('0').trimEnd('.')) { openSheet(3) }
+                Chip("×" + String.format(java.util.Locale.US, "%.2f", act.speed).trimEnd('0').trimEnd('.')) { openSheet(3) }
                 Chip(if (act.abA >= 0 && act.abB < 0) "A-…" else "A-B", act.abA >= 0) { act.abRepeat() }
                 Chip("CRT", crt) { onCrt(!crt) }
                 Small(Icons.Default.ScreenRotation) { act.rotate() }
@@ -454,7 +455,7 @@ private fun TracksAndMoreSheet(act: VideoPlayerActivity, which: Int, crt: Boolea
     var onlineOpen by remember { mutableStateOf(false) }
     if (onlineOpen) { OnlineSubsSheet(act) { onlineOpen = false; onDismiss() }; return }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Color(0xF21B1A1F)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 26.dp).heightIn(max = 560.dp)) {
+        Column(Modifier.fillMaxWidth().scrollWithBar(rememberScrollState(), Amber).padding(horizontal = 18.dp).padding(bottom = 26.dp)) {
             val v = act.tracksVersion // recompose on track changes
             when (which) {
                 1 -> {
@@ -484,7 +485,7 @@ private fun TracksAndMoreSheet(act: VideoPlayerActivity, which: Int, crt: Boolea
                     Header(stringResource(R.string.speed))
                     var sp by remember { mutableFloatStateOf(act.speed) }
                     Slider(sp, { sp = (kotlin.math.round(it * 20) / 20f); act.setSpeedValue(sp) }, valueRange = 0.25f..4f,
-                        colors = SliderDefaults.colors(thumbColor = Amber, activeTrackColor = Amber))
+                        colors = SliderDefaults.colors(thumbColor = Amber, activeTrackColor = Amber, inactiveTrackColor = Color.White.copy(alpha = 0.18f), inactiveTickColor = Color.Transparent, activeTickColor = Color.Transparent))
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
                         listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f).forEach { s -> Chip("×$s", s == act.speed) { sp = s; act.setSpeedValue(s) } }
                     }
@@ -569,14 +570,14 @@ private fun TrackList(list: List<TrackOption>, onPick: (String) -> Unit) {
 private fun DelayRow(label: String, value: Long, supported: Boolean, onSet: (Long) -> Unit) {
     Column {
         Text(label + if (!supported) "  (Mo2)" else "", color = Color.White, fontFamily = RetroFonts.ui, fontSize = 14.sp)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Ltr { Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
             Chip("−0.5s") { onSet(value - 500) }
             Chip("−0.1s") { onSet(value - 100) }
-            Text(String.format("%+.1fs", value / 1000f), style = vcrStyle, fontSize = 24.sp, modifier = Modifier.padding(horizontal = 8.dp))
+            Text(String.format(java.util.Locale.US, "%+.1fs", value / 1000f), style = vcrStyle, fontSize = 24.sp, modifier = Modifier.padding(horizontal = 8.dp))
             Chip("+0.1s") { onSet(value + 100) }
             Chip("+0.5s") { onSet(value + 500) }
             Chip("0") { onSet(0) }
-        }
+        } }
     }
 }
 
@@ -584,7 +585,7 @@ private fun DelayRow(label: String, value: Long, supported: Boolean, onSet: (Lon
 @Composable
 private fun BoostRow(act: VideoPlayerActivity) {
     Text(stringResource(R.string.volume_boost, act.boost), color = Color.White, fontFamily = RetroFonts.ui, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
-    Slider(act.boost.toFloat(), { act.setBoostValue(it.toInt()) }, valueRange = 100f..200f, colors = SliderDefaults.colors(thumbColor = Amber, activeTrackColor = Amber))
+    Slider(act.boost.toFloat(), { act.setBoostValue(it.toInt()) }, valueRange = 100f..200f, colors = SliderDefaults.colors(thumbColor = Amber, activeTrackColor = Amber, inactiveTrackColor = Color.White.copy(alpha = 0.18f), inactiveTickColor = Color.Transparent, activeTickColor = Color.Transparent))
 }
 
 @OptIn(UnstableApi::class)
@@ -640,7 +641,7 @@ private fun OnlineSubsSheet(act: VideoPlayerActivity, onDone: () -> Unit) {
     }
     LaunchedEffect(Unit) { run(null) }
     ModalBottomSheet(onDismissRequest = onDone, containerColor = Color(0xF21B1A1F)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 26.dp).heightIn(max = 560.dp)) {
+        Column(Modifier.fillMaxWidth().scrollWithBar(rememberScrollState(), Amber).padding(horizontal = 18.dp).padding(bottom = 26.dp)) {
             Header(stringResource(R.string.sub_online))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.1f)).padding(10.dp)) {
@@ -686,7 +687,7 @@ private fun PicSlider(label: String, v: Float, on: (Float) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.width(80.dp))
         Slider(v, { on((kotlin.math.round(it * 20) / 20f)) }, valueRange = -1f..1f, modifier = Modifier.weight(1f),
-            colors = SliderDefaults.colors(thumbColor = Amber, activeTrackColor = Amber))
-        Text(String.format("%+d", (v * 100).toInt()), style = vcrStyle, fontSize = 18.sp, modifier = Modifier.width(48.dp))
+            colors = SliderDefaults.colors(thumbColor = Amber, activeTrackColor = Amber, inactiveTrackColor = Color.White.copy(alpha = 0.18f), inactiveTickColor = Color.Transparent, activeTickColor = Color.Transparent))
+        Text(String.format(java.util.Locale.US, "%+d", (v * 100).toInt()), style = vcrStyle, fontSize = 18.sp, modifier = Modifier.width(48.dp))
     }
 }

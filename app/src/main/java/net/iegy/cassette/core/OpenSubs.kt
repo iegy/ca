@@ -56,7 +56,7 @@ object OpenSubs {
                     val lb = buf.asLongBuffer()
                     while (lb.hasRemaining()) h += lb.get()
                 }
-                String.format("%016x", h)
+                String.format(java.util.Locale.US, "%016x", h)
             }
         }
     }.getOrNull()
