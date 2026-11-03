@@ -64,12 +64,12 @@ object Strings {
     /** Windows wording where the phone text would be wrong (permissions, pull to refresh…). */
     private val desktop = mapOf(
         "ar" to mapOf(
-            "rack_empty" to "مفيش أغاني لسه. كاسيت بيدوّر في Music وVideos وDownloads — ضيف أي فولدر تاني من تبويب «ملفات» بزرار ⊕ المكتبة.",
-            "no_videos" to "مفيش فيديوهات لسه. كاسيت بيدوّر في Videos وDownloads — ضيف أي فولدر تاني من تبويب «ملفات» بزرار ⊕ المكتبة.",
+            "rack_empty" to "لسه بدوّر في الجهاز كله… الأغاني بتظهر هنا أول بأول. ولو فيه فولدر عايز تخبّيه، افتحه من «ملفات» ودوس 👁.",
+            "no_videos" to "لسه بدوّر في الجهاز كله… الفيديوهات بتظهر هنا أول بأول. ولو فيه فولدر عايز تخبّيه، افتحه من «ملفات» ودوس 👁.",
         ),
         "en" to mapOf(
-            "rack_empty" to "No music yet. Cassette looks in Music, Videos and Downloads — add any other folder from the Files tab with the ⊕ library button.",
-            "no_videos" to "No videos yet. Cassette looks in Videos and Downloads — add any other folder from the Files tab with the ⊕ library button.",
+            "rack_empty" to "Searching the whole computer… songs appear here as they are found. To hide a folder, open it in Files and press 👁.",
+            "no_videos" to "Searching the whole computer… videos appear here as they are found. To hide a folder, open it in Files and press 👁.",
         ),
     )
 

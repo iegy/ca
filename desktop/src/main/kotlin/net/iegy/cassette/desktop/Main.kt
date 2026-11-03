@@ -177,20 +177,39 @@ private fun VideoWindow(v: net.iegy.cassette.video.VideoPlayerActivity, icon: an
     val title by VideoWindows.title.collectAsState()
     val pip by VideoWindows.pip.collectAsState()
     val state = rememberWindowState(size = DpSize(1280.dp, 760.dp), position = WindowPosition(Alignment.Center))
-    LaunchedEffect(v.fullscreen) { state.placement = if (v.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating }
+    var awt by remember { mutableStateOf<java.awt.Window?>(null) }
+    /** Bounds of the monitor the player is on, read at the moment of going full screen. */
+    val screen = remember(v.fullscreen) {
+        awt?.graphicsConfiguration?.bounds
+            ?: java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration.bounds
+    }
     LaunchedEffect(pip) {
         if (pip) { v.fullscreen = false; state.placement = WindowPlacement.Floating; state.size = DpSize(480.dp, 290.dp) }
         else state.size = DpSize(1280.dp, 760.dp)
     }
-    Window(
-        onCloseRequest = { v.finish() }, state = state, title = title.ifEmpty { "Cassette" }, icon = icon,
-        alwaysOnTop = pip, onKeyEvent = { VideoKeys.handle(v, it) },
-    ) {
-        LaunchedEffect(Unit) { FilePick.owner = window; window.minimumSize = java.awt.Dimension(320, 200) }
+    val content: @Composable androidx.compose.ui.window.FrameWindowScope.() -> Unit = {
+        LaunchedEffect(Unit) { FilePick.owner = window; awt = window; window.minimumSize = java.awt.Dimension(320, 200) }
         Providers(v) {
             VideoContextMenu(v) { VideoScreen(v) }
             ToastHost()
         }
+    }
+    if (v.fullscreen) {
+        // True full screen: a borderless window over the whole monitor, above the taskbar.
+        val fs = rememberWindowState(
+            placement = WindowPlacement.Floating,
+            position = WindowPosition(screen.x.dp, screen.y.dp),
+            size = DpSize(screen.width.dp, screen.height.dp),
+        )
+        Window(
+            onCloseRequest = { v.finish() }, state = fs, title = title.ifEmpty { "Cassette" }, icon = icon,
+            undecorated = true, alwaysOnTop = true, resizable = false, onKeyEvent = { VideoKeys.handle(v, it) }, content = content,
+        )
+    } else {
+        Window(
+            onCloseRequest = { v.finish() }, state = state, title = title.ifEmpty { "Cassette" }, icon = icon,
+            alwaysOnTop = pip, onKeyEvent = { VideoKeys.handle(v, it) }, content = content,
+        )
     }
 }
 

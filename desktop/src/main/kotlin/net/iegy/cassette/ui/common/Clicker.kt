@@ -40,17 +40,28 @@ object Clicker {
         return out
     }
 
-    private fun play(pcm: ByteArray, gain: Float) = exec.execute {
-        val l = open() ?: return@execute
+    /** Sounds waiting to play; extra ticks are dropped instead of queuing up (no endless clicking). */
+    private val queued = java.util.concurrent.atomic.AtomicInteger(0)
+
+    private fun play(pcm: ByteArray, gain: Float, droppable: Boolean = false) {
+        if (droppable && queued.get() > 0) return
+        if (queued.get() > 2) return
+        queued.incrementAndGet()
+        exec.execute { try { playNow(pcm, gain) } finally { queued.decrementAndGet() } }
+    }
+
+    private fun playNow(pcm: ByteArray, gain: Float) {
+        val l = open() ?: return
         val b = ByteArray(pcm.size)
         for (i in 0 until pcm.size / 2) {
             val v = ((pcm[i * 2].toInt() and 0xff) or (pcm[i * 2 + 1].toInt() shl 8)).toShort() * gain
             val s = v.toInt(); b[i * 2] = (s and 0xff).toByte(); b[i * 2 + 1] = (s shr 8).toByte()
         }
         l.write(b, 0, b.size)
+        l.drain()
     }
 
     fun click() { if (Prefs.clickSound) play(clunk, 0.6f) }
-    fun tick() { if (Prefs.volumeSound) play(tickPcm, 0.45f) }
+    fun tick() { if (Prefs.volumeSound) play(tickPcm, 0.45f, droppable = true) }
     fun latch() { if (Prefs.clickSound) play(latchPcm, 0.8f) }
 }

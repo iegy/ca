@@ -57,7 +57,20 @@ object MediaRepository {
         return out.filter { File(it).isDirectory }.distinctBy { File(it).canonicalPath.lowercase() }
     }
 
-    fun folders(): List<String> = Prefs.libraryFolders.ifEmpty { defaultFolders() }
+    /**
+     * What gets scanned: the whole computer (every local drive) unless the user picked folders.
+     * The usual Music / Videos / Downloads are listed first so they appear quickly.
+     */
+    fun folders(): List<String> = Prefs.libraryFolders.ifEmpty { defaultFolders() + drives() }
+
+    /** Local fixed drives (no CD/DVD, no removed floppies, no network drives that might hang). */
+    fun drives(): List<String> = File.listRoots().filter { r ->
+        runCatching {
+            val v = javax.swing.filechooser.FileSystemView.getFileSystemView()
+            r.totalSpace > 0 && !v.isFloppyDrive(r) && (v.getSystemTypeDescription(r)?.contains("Network", true) != true) &&
+                (v.getSystemTypeDescription(r)?.let { d -> d.contains("CD", true) || d.contains("DVD", true) } != true)
+        }.getOrDefault(true)
+    }.map { it.path }
 
     private var firstLoad = true
 
@@ -69,7 +82,7 @@ object MediaRepository {
         }
         _loading.value = true
         val started = System.currentTimeMillis()
-        runCatching { publish(MediaIndex.scan(folders())) }
+        runCatching { publish(MediaIndex.scan(folders()) { publish(it) }) }
         val left = 700 - (System.currentTimeMillis() - started)
         if (left > 0) kotlinx.coroutines.delay(left)
         _loading.value = false

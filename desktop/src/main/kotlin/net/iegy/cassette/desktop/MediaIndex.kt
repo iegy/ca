@@ -86,26 +86,36 @@ object MediaIndex {
     /** Path of any track of an album (for album art). */
     fun trackOfAlbum(albumId: Long): String? = current().first.firstOrNull { it.albumId == albumId }?.path
 
-    private val skipDirs = setOf("\$recycle.bin", "system volume information", "appdata", "node_modules", ".git", "windows")
+    /** System, program and cache folders: never media the user put there, and slow to walk. */
+    private val skipDirs = setOf(
+        "\$recycle.bin", "system volume information", "appdata", "node_modules", ".git", ".svn", "windows", "program files",
+        "program files (x86)", "programdata", "recovery", "perflogs", "msocache", "\$windows.~bt", "\$windows.~ws", "\$winreagent",
+        "windowsapps", "intel", "amd", "nvidia", "drivers", "boot", "efi", "config.msi", "onedrivetemp", "\$sysreset", "cache",
+        ".gradle", ".m2", ".nuget", ".android", "gradle", "site-packages", "steamapps", "temp", "tmp",
+    )
 
-    fun scan(folders: List<String>): Pair<List<Track>, List<Video>> {
+    fun scan(folders: List<String>, onProgress: (Pair<List<Track>, List<Video>>) -> Unit = {}): Pair<List<Track>, List<Video>> {
         load()
         val seen = HashSet<String>()
+        var found = 0
         folders.forEach { root ->
             File(root).walkTopDown()
                 .onEnter { d -> d.name.lowercase() !in skipDirs && !d.isHidden }
-                .maxDepth(12)
+                .maxDepth(14)
                 .forEach { f ->
                     if (!f.isFile) return@forEach
                     val video = Formats.isVideo(f.name); val audio = !video && Formats.isAudio(f.name)
                     if (!video && !audio) return@forEach
                     if (audio && f.length() < 40_000) return@forEach // ringtones / blips
+                    if (video && f.length() < 150_000) return@forEach // tiny clips inside apps
                     val p = f.path; seen += p
                     val old = entries[p]
                     if (old != null && old.size == f.length() && old.mtime == f.lastModified()) return@forEach
                     val e = Entry(p, f.length(), f.lastModified(), video, f.nameWithoutExtension)
                     if (audio) readTags(f, e)
                     entries[p] = e
+                    // Whole-drive scans take a while: show what was found so far.
+                    if (++found % 300 == 0) onProgress(current())
                 }
         }
         entries.keys.retainAll(seen)

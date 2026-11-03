@@ -94,6 +94,8 @@ import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
+import kotlinx.coroutines.flow.conflate
 import androidx.compose.foundation.layout.offset
 import kotlinx.coroutines.launch
 import net.iegy.cassette.R
@@ -421,17 +423,26 @@ private fun SeekBar(act: VideoPlayerActivity) {
     val chs = remember(act.tracksVersion, act.engine, d) { act.engine?.chapters()?.map { it.first }.orEmpty() }
     var thumb by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var barW by remember { mutableIntStateOf(1) }
-    LaunchedEffect(look) {
-        val f = look ?: run { thumb = null; return@LaunchedEffect }
-        delay(90)
-        val item = act.current ?: return@LaunchedEffect
-        val uri = net.iegy.cassette.core.MediaRepository.playUri(item.uri, item.path)
-        thumb = act.preview.frame(uri, (f * d).toLong(), 320)?.asImageBitmap() ?: thumb
+    // Frames are fetched for the newest position once the previous one is ready (never cancelled
+    // half-way), in 1-second steps, so moving the mouse stays smooth.
+    LaunchedEffect(d) {
+        androidx.compose.runtime.snapshotFlow { look?.let { (it * d / 1000).toLong() } }
+            .conflate()
+            .collect { sec ->
+                if (sec == null) { thumb = null; return@collect }
+                val item = act.current ?: return@collect
+                val uri = net.iegy.cassette.core.MediaRepository.playUri(item.uri, item.path)
+                thumb = act.preview.frame(uri, sec * 1000, 320)?.asImageBitmap() ?: thumb
+            }
     }
     Ltr { Box {
     if (look != null && thumb != null) {
-        val x = with(androidx.compose.ui.platform.LocalDensity.current) { ((look * barW).toDp() - 80.dp).coerceAtLeast(0.dp) }
-        Column(Modifier.padding(start = x).offset(y = (-110).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        val x = with(androidx.compose.ui.platform.LocalDensity.current) { ((look * barW).toDp() - 80.dp).coerceIn(0.dp, (barW.toDp() - 160.dp).coerceAtLeast(0.dp)) }
+        // Zero-size in layout: the preview floats above the bar and never pushes the bar around.
+        Column(Modifier.layout { m, c ->
+            val pl = m.measure(c.copy(minWidth = 0, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+            layout(0, 0) { pl.place(x.roundToPx(), -pl.height - 6.dp.roundToPx()) }
+        }, horizontalAlignment = Alignment.CenterHorizontally) {
             androidx.compose.foundation.Image(thumb!!, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.width(160.dp).height(90.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black))
             Text(Formats.time((look * d).toLong()), style = vcrStyle.copy(color = Color.White), fontSize = 18.sp)
