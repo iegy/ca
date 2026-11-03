@@ -82,8 +82,10 @@ class SeekPreview {
     private val dispatcher = worker.asCoroutineDispatcher()
     suspend fun frame(uri: Uri, ms: Long, width: Int): androidx.compose.ui.graphics.ImageBitmap? = kotlinx.coroutines.withContext(dispatcher) {
         val f = uri.toFile() ?: return@withContext null
-        runCatching { net.iegy.cassette.desktop.engine.Probe.frame(f, ms, width) }.getOrNull()
+        runCatching { grabber.frame(f, ms, width) }.getOrNull()
     }
-    fun release() { worker.shutdown() }
+    /** Its own decoder: never waits for the library's thumbnails. */
+    private val grabber = net.iegy.cassette.desktop.engine.Grabber()
+    fun release() { worker.execute { grabber.release() }; worker.shutdown() }
 }
 

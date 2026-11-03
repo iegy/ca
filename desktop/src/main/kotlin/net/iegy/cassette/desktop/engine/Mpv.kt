@@ -94,7 +94,21 @@ class Mpv(options: Map<String, String> = emptyMap()) {
     fun flag(name: String): Boolean = get(name) == "yes"
 
     /** Returns the event id (0 = none within the timeout). */
-    fun waitEvent(timeout: Double): Int = if (!alive) MpvLib.EVENT_SHUTDOWN else lib.mpv_wait_event(h, timeout).getInt(0)
+    fun waitEvent(timeout: Double): Int = waitEventFull(timeout).first
+
+    /** Event id plus, for END_FILE, (reason, error code). Reason 4 = the file failed to play. */
+    fun waitEventFull(timeout: Double): Triple<Int, Int, Int> {
+        if (!alive) return Triple(MpvLib.EVENT_SHUTDOWN, 0, 0)
+        val e = lib.mpv_wait_event(h, timeout)
+        val id = e.getInt(0)
+        if (id == MpvLib.EVENT_END_FILE) {
+            val d = e.getPointer(16) ?: return Triple(id, 0, 0)
+            return Triple(id, d.getInt(0), d.getInt(4))
+        }
+        return Triple(id, 0, 0)
+    }
+
+    fun errorText(code: Int): String = runCatching { lib.mpv_error_string(code) }.getOrDefault("error $code")
 
     fun wakeup() { if (alive) lib.mpv_wakeup(h) }
 

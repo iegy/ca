@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.asCoroutineDispatcher
 import net.iegy.cassette.core.Formats
 import net.iegy.cassette.core.Track
 import net.iegy.cassette.core.Video
@@ -99,8 +100,10 @@ object MediaIndex {
         val seen = HashSet<String>()
         var found = 0
         folders.forEach { root ->
-            File(root).walkTopDown()
-                .onEnter { d -> d.name.lowercase() !in skipDirs && !d.isHidden }
+            val top = File(root)
+            top.walkTopDown()
+                // Drive roots (C:\) carry the Hidden+System flags on Windows: only judge folders below them.
+                .onEnter { d -> d == top || (d.name.lowercase() !in skipDirs && !d.isHidden && !d.name.startsWith(".")) }
                 .maxDepth(14)
                 .forEach { f ->
                     if (!f.isFile) return@forEach
@@ -116,6 +119,7 @@ object MediaIndex {
                     entries[p] = e
                     // Whole-drive scans take a while: show what was found so far.
                     if (++found % 300 == 0) onProgress(current())
+                    if (audio && found % 20 == 0) Thread.sleep(2)
                 }
         }
         entries.keys.retainAll(seen)
@@ -137,7 +141,11 @@ object MediaIndex {
     }
 
     private var detailsJob: Job? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** Library work runs on one low-priority thread, so scanning the whole PC never slows playback. */
+    val background: kotlinx.coroutines.CoroutineDispatcher =
+        java.util.concurrent.Executors.newFixedThreadPool(2) { r -> Thread(r, "library").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+            .asCoroutineDispatcher()
+    private val scope = CoroutineScope(SupervisorJob() + background)
 
     /** Video durations / sizes and untagged audio lengths, read in the background by the engine. */
     fun fillDetailsLater(onBatch: () -> Unit) {
@@ -149,6 +157,7 @@ object MediaIndex {
                 if (info != null) { e.durationMs = info.durationMs; e.width = info.width; e.height = info.height }
                 e.detailed = true
                 if (++n % 40 == 0) { save(); onBatch() }
+                kotlinx.coroutines.delay(40)
             }
             if (n > 0) { save(); onBatch() }
         }

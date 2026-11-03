@@ -61,7 +61,7 @@ object MediaRepository {
      * What gets scanned: the whole computer (every local drive) unless the user picked folders.
      * The usual Music / Videos / Downloads are listed first so they appear quickly.
      */
-    fun folders(): List<String> = Prefs.libraryFolders.ifEmpty { defaultFolders() + drives() }
+    fun folders(): List<String> = (defaultFolders() + Prefs.libraryFolders + drives()).distinctBy { it.lowercase().trimEnd('\\', '/') }
 
     /** Local fixed drives (no CD/DVD, no removed floppies, no network drives that might hang). */
     fun drives(): List<String> = File.listRoots().filter { r ->
@@ -74,7 +74,7 @@ object MediaRepository {
 
     private var firstLoad = true
 
-    suspend fun refresh(ctx: Context) = withContext(Dispatchers.IO) {
+    suspend fun refresh(ctx: Context) = withContext(MediaIndex.background) {
         if (firstLoad) {
             // Show the cached index at once, then rescan.
             firstLoad = false

@@ -16,7 +16,13 @@ import java.util.concurrent.TimeUnit
 class MpvEngine(private val listener: EngineListener) : VideoEngine {
     override val name = "EXO" // the "Mo1" slot
     override val frames = FrameSink()
-    private val m = Mpv(mapOf("vo" to "libmpv", "volume-max" to "200", "sub-font" to "Segoe UI", "sub-ass-override" to "no"))
+    private val m = Mpv(mapOf(
+        "vo" to "libmpv", "volume-max" to "200", "sub-font" to "Segoe UI", "sub-ass-override" to "no",
+        // Hardware decoding through Direct3D only (no Vulkan probing on PCs without a Vulkan driver).
+        "hwdec" to (if (Prefs.hwDecoding) "d3d11va-copy,dxva2-copy,auto-copy" else "no"),
+        // Warnings go to a file next to Cassette's log, to diagnose files that won't play.
+        "log-file" to java.io.File(net.iegy.cassette.desktop.AppDirs.data, "mpv-log.txt").path, "msg-level" to "all=warn",
+    ))
     private val render = m.SwRender()
     private val wake = Semaphore(0)
     @Volatile private var running = true
@@ -45,7 +51,12 @@ class MpvEngine(private val listener: EngineListener) : VideoEngine {
 
     private val eventThread = Thread({
         while (running) {
-            when (m.waitEvent(0.25)) {
+            val (ev, reason, err) = m.waitEventFull(0.25)
+            if (ev == MpvLib.EVENT_END_FILE && reason == 4) {
+                // The file could not be opened or decoded by Mo1: let the player switch to Mo2.
+                listener.onError("Mo1: " + m.errorText(err))
+            }
+            when (ev) {
                 MpvLib.EVENT_FILE_LOADED -> {
                     loaded = true; ended = false
                     m.set("start", "none")

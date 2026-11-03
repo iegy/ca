@@ -89,7 +89,7 @@ class VideoPlayerActivity : android.content.Context(), EngineListener {
         ticker = scope.launch {
             while (isActive) {
                 engine?.let { e ->
-                    position = e.position; duration = e.duration; isPlaying = e.isPlaying; buffering = e.isBuffering
+                    position = e.position; e.duration.takeIf { it > 0 }?.let { duration = it }; isPlaying = e.isPlaying; buffering = e.isBuffering
                     if (abB > 0 && abA >= 0 && position >= abB) e.seek(abA)
                     if (sleepAt in 1..System.currentTimeMillis()) { sleepAt = 0; e.pause() }
                     if (isPlaying && position > 0 && position % 5000 < 300) saveResume()
@@ -115,6 +115,7 @@ class VideoPlayerActivity : android.content.Context(), EngineListener {
         engine?.release()
         engine = null
         title = item.title
+        duration = 0; position = 0
         bookmarks = Prefs.bookmarks(item.uri.toString())
         errorText = null
         appliedDelays = false
@@ -143,6 +144,14 @@ class VideoPlayerActivity : android.content.Context(), EngineListener {
             subFiles = subs
             if (engine === e) {
                 e.open(item.uri, item.title, start, subs)
+                // Watchdog: Mo1 that hasn't started within 9 s hands the file to Mo2.
+                if (e.name == "EXO") launch {
+                    delay(9000)
+                    if (engine === e && e.duration <= 0 && !e.isPlaying && errorText == null) {
+                        System.err.println("Mo1 did not start: ${item.uri}")
+                        onError("Mo1 did not start")
+                    }
+                }
                 // Opens the file in the scrub-preview decoder now, so the first hover preview is instant.
                 launch { runCatching { preview.frame(net.iegy.cassette.core.MediaRepository.playUri(item.uri, item.path), start + 5000, 320) } }
                 if (speed != 1f) e.setSpeed(speed)
@@ -260,7 +269,7 @@ class VideoPlayerActivity : android.content.Context(), EngineListener {
     // ---------- EngineListener (called from engine threads) ----------
     override fun onStateChanged() { scope.launch {
         val e = engine ?: return@launch
-        isPlaying = e.isPlaying; buffering = e.isBuffering; duration = e.duration
+        isPlaying = e.isPlaying; buffering = e.isBuffering; e.duration.takeIf { it > 0 }?.let { duration = it }
         if (isPlaying && !appliedDelays && e.supportsDelay) {
             appliedDelays = true
             if (subDelay != 0L) e.setSubtitleDelay(subDelay)
