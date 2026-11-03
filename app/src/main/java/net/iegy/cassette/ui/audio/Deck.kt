@@ -92,6 +92,7 @@ import net.iegy.cassette.ui.common.Clicker
 import net.iegy.cassette.ui.common.DeckSkin
 import net.iegy.cassette.ui.common.Fader
 import net.iegy.cassette.ui.common.VolumeKnob
+import net.iegy.cassette.ui.common.VolumeWheel
 import net.iegy.cassette.ui.common.LabelColors
 import net.iegy.cassette.ui.common.LcdStrip
 import net.iegy.cassette.ui.common.Ltr
@@ -186,7 +187,8 @@ fun AudioMode(wide: Boolean) {
             val h = with(density) { 95.dp.toPx() }
             CassetteTape(
                 // absoluteOffset: pointer coordinates are physical, so the ghost must not be mirrored in Arabic.
-                Modifier.absoluteOffset { IntOffset((dragPos.x - rootPos.x - w / 2).toInt(), (dragPos.y - rootPos.y - h / 2).toInt()) }
+                // Box children start at the top-RIGHT in Arabic; pin the ghost to the physical top-left first.
+                Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).absoluteOffset { IntOffset((dragPos.x - rootPos.x - w / 2).toInt(), (dragPos.y - rootPos.y - h / 2).toInt()) }
                     .size(150.dp, 95.dp).graphicsLayer {
                         val k = if (hovering) 1.12f else 1f
                         scaleX = k; scaleY = k
@@ -415,15 +417,22 @@ private fun SystemVolumeFader(sk: DeckSkin, modifier: Modifier) {
         while (true) { delay(1000); v = am.getStreamVolume(AudioManager.STREAM_MUSIC) / max.toFloat() }
     }
     val ver by Prefs.version.collectAsState()
-    val knob = remember(ver) { Prefs.volumeKnob }
+    val style = remember(ver) { Prefs.volumeStyle }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text(stringResource(R.string.deck_volume), fontSize = 9.sp, fontFamily = RetroFonts.brand, color = sk.keyText.copy(alpha = 0.7f))
         val set: (Float) -> Unit = {
             v = it
             am.setStreamVolume(AudioManager.STREAM_MUSIC, kotlin.math.round(it * max).toInt().coerceIn(0, max), 0)
         }
-        if (knob) VolumeKnob(v, max, set, sk, Modifier.requiredSize(80.dp).padding(top = 4.dp))
-        else Fader(v, set, sk, Modifier.weight(1f).fillMaxWidth())
+        when (style) {
+            1 -> VolumeKnob(v, max, set, sk, Modifier.requiredSize(80.dp).padding(top = 4.dp))
+            2 -> VolumeWheel(v, max, set, sk, Modifier.weight(1f).width(64.dp))
+            else -> Fader(v, { nv ->
+                val ns = kotlin.math.round(nv * max).toInt(); val os = kotlin.math.round(v * max).toInt()
+                if (ns != os) Clicker.tick()
+                set(nv)
+            }, sk, Modifier.weight(1f).width(48.dp))
+        }
     }
 }
 

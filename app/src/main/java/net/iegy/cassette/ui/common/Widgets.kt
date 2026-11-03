@@ -358,3 +358,75 @@ fun VolumeKnob(value: Float, steps: Int, onChange: (Float) -> Unit, skin: DeckSk
 }
 
 private val dragging = mutableStateOf(false)
+
+/**
+ * Walkman-style vertical thumb-wheel in a slot: drag up/down, the ribs roll with the volume,
+ * dots on the side grow towards "loud" and an arrow marks the level. Clicks on every step.
+ */
+@Composable
+fun VolumeWheel(value: Float, steps: Int, onChange: (Float) -> Unit, skin: DeckSkin, modifier: Modifier = Modifier) {
+    val haptic = LocalHapticFeedback.current
+    var v by remember { mutableStateOf(value) }
+    var held by remember { mutableStateOf(false) }
+    if (!held && kotlin.math.abs(v - value) > 0.5f / steps) v = value
+    var lastStep by remember { mutableStateOf(kotlin.math.round(value * steps).toInt()) }
+    Canvas(
+        modifier.pointerInput(steps) {
+            detectVerticalDragGestures(
+                onDragStart = { held = true },
+                onDragEnd = { held = false },
+                onDragCancel = { held = false },
+            ) { change, dy ->
+                change.consume()
+                v = (v - dy / (size.height * 1.4f)).coerceIn(0f, 1f)
+                val st = kotlin.math.round(v * steps).toInt()
+                if (st != lastStep) {
+                    lastStep = st
+                    Clicker.tick()
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onChange(st / steps.toFloat())
+                }
+            }
+        }
+    ) {
+        val w = size.width; val h = size.height
+        val slotW = w * 0.48f
+        val slotX = w - slotW - w * 0.06f
+        // Level dots (small = quiet at the bottom, big = loud at the top) and the arrow.
+        for (i in 0..4) {
+            val y = h * (0.15f + i * 0.17f)
+            val r = w * (0.075f - i * 0.012f)
+            drawCircle(skin.keyText.copy(alpha = 0.55f), r, Offset(slotX - w * 0.2f, y))
+        }
+        val ay = h * (0.83f - v * 0.68f)
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(slotX - w * 0.05f, ay); lineTo(slotX - w * 0.2f, ay - w * 0.08f); lineTo(slotX - w * 0.2f, ay + w * 0.08f); close()
+        }
+        drawPath(path, skin.keyText.copy(alpha = 0.85f))
+        // The slot.
+        drawRoundRect(Color(0xFF151518), Offset(slotX, 0f), Size(slotW, h), androidx.compose.ui.geometry.CornerRadius(slotW * 0.3f))
+        drawRoundRect(Color.Black.copy(alpha = 0.6f), Offset(slotX, 0f), Size(slotW, h), androidx.compose.ui.geometry.CornerRadius(slotW * 0.3f), style = Stroke(3f))
+        // The wheel: a cylinder seen edge-on, its ribs rolling with the value.
+        val inset = slotW * 0.14f
+        val cx = slotX + inset; val cw = slotW - inset * 2
+        val cy = h / 2f; val rr = h / 2f - inset
+        drawRoundRect(
+            Brush.horizontalGradient(listOf(Color(0xFF2B2B30), Color(0xFF5A5A62), Color(0xFF2B2B30)), startX = cx, endX = cx + cw),
+            Offset(cx, inset), Size(cw, h - inset * 2), androidx.compose.ui.geometry.CornerRadius(cw * 0.3f),
+        )
+        val phase = v * 720f
+        var a = -90f + (phase % 12f)
+        while (a < 90f) {
+            val rad = Math.toRadians(a.toDouble())
+            val y = cy + (rr * sin(rad)).toFloat()
+            val shade = cos(rad).toFloat()
+            drawLine(Color(0xFFDADDE2).copy(alpha = 0.15f + 0.6f * shade), Offset(cx + cw * 0.1f, y), Offset(cx + cw * 0.9f, y), 2f + 2f * shade)
+            a += 12f
+        }
+        // Curvature: dark at the top and bottom of the visible arc.
+        drawRoundRect(
+            Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.7f)), startY = inset, endY = h - inset),
+            Offset(cx, inset), Size(cw, h - inset * 2), androidx.compose.ui.geometry.CornerRadius(cw * 0.3f),
+        )
+    }
+}

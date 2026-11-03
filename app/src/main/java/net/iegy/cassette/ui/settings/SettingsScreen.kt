@@ -124,6 +124,9 @@ fun SettingsScreen() {
         Toggle(stringResource(R.string.bt_resume), Prefs.btResume) { Prefs.btResume = it; bump() }
         Toggle(stringResource(R.string.look_silence), Prefs.skipSilence) { Prefs.skipSilence = it; bump() }
         Toggle(stringResource(R.string.look_click), Prefs.clickSound) { Prefs.clickSound = it; bump() }
+        Choice(stringResource(R.string.vol_style), listOf("0", "1", "2"), Prefs.volumeStyle.toString(),
+            labels = listOf(stringResource(R.string.vol_slider), stringResource(R.string.vol_knob), stringResource(R.string.vol_wheel))) { Prefs.volumeStyle = it.toInt(); bump() }
+        Toggle(stringResource(R.string.vol_sound), Prefs.volumeSound) { Prefs.volumeSound = it; bump() }
 
         Section(stringResource(R.string.set_language))
         val current = AppCompatDelegate.getApplicationLocales().toLanguageTags().ifEmpty { "system" }

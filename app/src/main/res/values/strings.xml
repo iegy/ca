@@ -190,6 +190,10 @@
     <string name="pic_saturation">Colour</string>
     <string name="night_audio">Night mode (clearer dialogue, softer bangs)</string>
     <string name="auto_next">Play the next episode automatically</string>
-    <string name="look_knob">Volume as a rotary knob (with clicks)</string>
     <string name="drag_handle">Drag into the deck</string>
+    <string name="vol_style">VOLUME CONTROL</string>
+    <string name="vol_slider">Slider</string>
+    <string name="vol_knob">Knob</string>
+    <string name="vol_wheel">Wheel</string>
+    <string name="vol_sound">Volume control click sound</string>
 </resources>

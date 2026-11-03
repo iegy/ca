@@ -288,8 +288,19 @@ private fun LookPanel() {
             }
         }
     }
-    var knob by remember { mutableStateOf(Prefs.volumeKnob) }
-    ToggleRow(stringResource(R.string.look_knob), knob) { knob = it; Prefs.volumeKnob = it }
+    var vstyle by remember { mutableIntStateOf(Prefs.volumeStyle) }
+    var vsound by remember { mutableStateOf(Prefs.volumeSound) }
+    Text(stringResource(R.string.vol_style), color = P.text, fontFamily = RetroFonts.brand, fontSize = 18.sp, modifier = Modifier.padding(top = 8.dp))
+    Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(R.string.vol_slider, R.string.vol_knob, R.string.vol_wheel).forEachIndexed { i, r ->
+            Text(
+                stringResource(r), fontFamily = RetroFonts.brand, fontSize = 15.sp, color = if (i == vstyle) P.onAccent else P.text,
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (i == vstyle) P.accent else P.chip)
+                    .clickable { vstyle = i; Prefs.volumeStyle = i }.padding(horizontal = 12.dp, vertical = 5.dp),
+            )
+        }
+    }
+    ToggleRow(stringResource(R.string.vol_sound), vsound) { vsound = it; Prefs.volumeSound = it }
     ToggleRow(stringResource(R.string.look_click), click) { click = it; Prefs.clickSound = it }
     ToggleRow(stringResource(R.string.look_silence), silence) { silence = it; Prefs.skipSilence = it }
 }

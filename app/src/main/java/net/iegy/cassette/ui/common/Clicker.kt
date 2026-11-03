@@ -59,6 +59,6 @@ object Clicker {
 
     fun click() { if (Prefs.clickSound) pool?.play(clunk, 0.6f, 0.6f, 1, 0, 1f) }
     /** Detent of the volume knob. */
-    fun tick() { if (Prefs.clickSound) pool?.play(tick, 0.45f, 0.45f, 1, 0, 1f) }
+    fun tick() { if (Prefs.volumeSound) pool?.play(tick, 0.45f, 0.45f, 1, 0, 1f) }
     fun latch() { if (Prefs.clickSound) pool?.play(latch, 0.8f, 0.8f, 1, 0, 1f) }
 }

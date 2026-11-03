@@ -79,7 +79,9 @@ object Prefs {
     var nightAudio: Boolean get() = b("night", false); set(v) = put { putBoolean("night", v) }
     var skipIntroSec: Int get() = i("skip_intro", 85); set(v) = put { putInt("skip_intro", v) }
     var autoNext: Boolean get() = b("auto_next", true); set(v) = put { putBoolean("auto_next", v) }
-    var volumeKnob: Boolean get() = b("vol_knob", true); set(v) = put { putBoolean("vol_knob", v) }
+    /** 0 = slider, 1 = rotary knob, 2 = vertical thumb-wheel. */
+    var volumeStyle: Int get() = i("vol_style", 2); set(v) = put { putInt("vol_style", v) }
+    var volumeSound: Boolean get() = b("vol_sound", true); set(v) = put { putBoolean("vol_sound", v) }
     var lastTab: Int get() = i("tab", 0); set(v) = put { putInt("tab", v) }
     var lastUpdateCheck: Long get() = sp.getLong("upd_check", 0); set(v) = put { putLong("upd_check", v) }
 

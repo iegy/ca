@@ -190,6 +190,10 @@
     <string name="pic_saturation">الألوان</string>
     <string name="night_audio">الوضع الليلي (كلام أوضح وانفجارات أهدى)</string>
     <string name="auto_next">تشغيل الحلقة اللي بعدها تلقائيًا</string>
-    <string name="look_knob">الصوت كبكرة دوّارة (بتكّات)</string>
     <string name="drag_handle">اسحب للمشغل</string>
+    <string name="vol_style">شكل التحكم في الصوت</string>
+    <string name="vol_slider">سلايدر</string>
+    <string name="vol_knob">بكرة دوّارة</string>
+    <string name="vol_wheel">بكرة رأسية</string>
+    <string name="vol_sound">صوت تكّة التحكم في الصوت</string>
 </resources>
