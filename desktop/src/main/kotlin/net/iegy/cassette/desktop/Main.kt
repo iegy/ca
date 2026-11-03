@@ -78,7 +78,32 @@ import net.iegy.cassette.update.Release
 import net.iegy.cassette.update.Updater
 import net.iegy.cassette.video.VideoScreen
 
-fun main(args: Array<String>) {
+/**
+ * The real arguments, in Unicode. The Windows launcher hands Java the command line in the system
+ * code page, so an Arabic folder (D:\خاص) arrives as D:\???. Ask Windows for the original instead.
+ */
+private fun realArgs(args: Array<String>): Array<String> {
+    if (!AppDirs.isWindows || args.isEmpty()) return args
+    return runCatching {
+        val line = WinCmd.k.GetCommandLineW()
+        val n = com.sun.jna.ptr.IntByReference()
+        val argv = com.sun.jna.platform.win32.Shell32.INSTANCE.CommandLineToArgvW(line, n) ?: return@runCatching args
+        try {
+            val all = argv.getPointerArray(0, n.value).map { it.getWideString(0) }
+            // First entry is Cassette.exe itself; keep the same number of trailing arguments Java got.
+            all.drop(1).takeLast(args.size).toTypedArray().takeIf { it.size == args.size } ?: args
+        } finally { com.sun.jna.platform.win32.Kernel32.INSTANCE.LocalFree(argv) }
+    }.getOrDefault(args)
+}
+
+@Suppress("FunctionName")
+private interface WinCmd : com.sun.jna.Library {
+    fun GetCommandLineW(): com.sun.jna.WString
+    companion object { val k: WinCmd by lazy { com.sun.jna.Native.load("kernel32", WinCmd::class.java) } }
+}
+
+fun main(argv: Array<String>) {
+    val args = realArgs(argv)
     System.setProperty("jna.encoding", "UTF-8")
     if (AppDirs.isWindows && System.getProperty("skiko.renderApi") == null) System.setProperty("skiko.renderApi", "DIRECT3D")
     if (SingleInstance.forward(args)) return

@@ -104,7 +104,7 @@ val appVersion: String = Regex("versionName = \"([^\"]+)\"").find(file("../app/b
 compose.desktop {
     application {
         mainClass = "net.iegy.cassette.desktop.MainKt"
-        jvmArgs += listOf("-Dfile.encoding=UTF-8", "-Dsun.jnu.encoding=UTF-8", "-Djna.encoding=UTF-8", "-Xmx1g", "-XX:+UseG1GC")
+        jvmArgs += listOf("-Dfile.encoding=UTF-8", "-Djna.encoding=UTF-8", "-Xmx1g", "-XX:+UseG1GC")
         nativeDistributions {
             targetFormats(TargetFormat.Exe, TargetFormat.Msi)
             packageName = "Cassette"

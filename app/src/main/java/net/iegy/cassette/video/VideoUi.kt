@@ -425,8 +425,9 @@ private fun SeekBar(act: VideoPlayerActivity) {
     var barW by remember { mutableIntStateOf(1) }
     // Frames are fetched for the newest position once the previous one is ready (never cancelled
     // half-way), in 1-second steps, so moving the mouse stays smooth.
-    LaunchedEffect(d) {
-        androidx.compose.runtime.snapshotFlow { look?.let { (it * d / 1000).toLong() } }
+    LaunchedEffect(Unit) {
+        // Reads the states themselves (not a captured copy), so every mouse move / drag is seen.
+        androidx.compose.runtime.snapshotFlow { (drag ?: hover)?.let { (it * act.duration / 1000).toLong() } }
             .conflate()
             .collect { sec ->
                 if (sec == null) { thumb = null; return@collect }
