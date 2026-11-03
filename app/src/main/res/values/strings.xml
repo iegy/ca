@@ -235,7 +235,7 @@
     <string name="menu_mode">MODE</string>
     <string name="mode_music">Music</string>
     <string name="mode_music_d">Albums, mixtapes, FF/REW change track.</string>
-    <string name="mode_books">Books & lectures</string>
+    <string name="mode_books">Books &amp; lectures</string>
     <string name="mode_books_d">Remembers your place and speed in every file. FF +30 s, REW −15 s.</string>
     <string name="mode_quran">Quran</string>
     <string name="mode_quran_d">Like books, with the Quran EQ and memorisation tools below.</string>
