@@ -70,8 +70,8 @@ interface VideoEngine {
     fun scaleModes(): List<ScaleMode>
     fun setScale(mode: ScaleMode)
     fun setBoost(percent: Int)
-    /** Applies [Picture] live. Returns false if the engine needs a reload to apply it. */
-    fun applyPicture(): Boolean = false
+    /** True when video is drawn on a TextureView, which lets us colour-correct it live. */
+    val usesTexture: Boolean
     /** Re-applies the user's subtitle style without reloading. Returns false if a reload is needed. */
     fun applySubtitleStyle(): Boolean = false
     /** (start ms, name) — only Mo2 can read container chapters. */
@@ -80,10 +80,11 @@ interface VideoEngine {
 }
 
 @OptIn(UnstableApi::class)
-class ExoEngine(private val ctx: Context, private val listener: EngineListener) : VideoEngine {
+class ExoEngine(private val ctx: Context, private val listener: EngineListener, texture: Boolean = false) : VideoEngine {
     override val name = "EXO"
+    override val usesTexture = texture
     private val player: ExoPlayer = ExoFactory.videoPlayer(ctx)
-    private val pv = PlayerView(ctx).apply {
+    private val pv = (if (texture) android.view.LayoutInflater.from(ctx).inflate(net.iegy.cassette.R.layout.exo_texture_view, null) as PlayerView else PlayerView(ctx)).apply {
         useController = false
         player = this@ExoEngine.player
         setShutterBackgroundColor(AColor.BLACK)
@@ -108,19 +109,6 @@ class ExoEngine(private val ctx: Context, private val listener: EngineListener) 
     }
 
     override fun applySubtitleStyle(): Boolean { styleSubtitles(); return true }
-
-    override fun applyPicture(): Boolean {
-        runCatching {
-            player.setVideoEffects(
-                if (Picture.isDefault) emptyList() else listOf(
-                    androidx.media3.effect.Brightness(Picture.brightness * 0.5f),
-                    androidx.media3.effect.Contrast(Picture.contrast * 0.6f),
-                    androidx.media3.effect.HslAdjustment.Builder().adjustSaturation(Picture.saturation * 100f).build(),
-                )
-            )
-        }
-        return true
-    }
 
     private fun styleSubtitles() {
         val sv = pv.subtitleView ?: return
@@ -159,7 +147,6 @@ class ExoEngine(private val ctx: Context, private val listener: EngineListener) 
         val it = buildItem(uri, title)
         item = it
         player.setMediaItem(it, startMs)
-        if (!Picture.isDefault) applyPicture()
         player.prepare()
         player.play()
     }
@@ -258,8 +245,9 @@ class ExoEngine(private val ctx: Context, private val listener: EngineListener) 
     }
 }
 
-class VlcEngine(private val ctx: Context, private val listener: EngineListener) : VideoEngine {
+class VlcEngine(private val ctx: Context, private val listener: EngineListener, private val texture: Boolean = false) : VideoEngine {
     override val name = "VLC"
+    override val usesTexture = texture
     private val lib = LibVLC(ctx, Vlc.videoOptions())
     private val mp = MediaPlayer(lib)
     private val layout = VLCVideoLayout(ctx).apply {
@@ -299,16 +287,10 @@ class VlcEngine(private val ctx: Context, private val listener: EngineListener) 
     }
 
     override fun open(uri: Uri, title: String, startMs: Long, subs: List<File>) {
-        if (!attached) { mp.attachViews(layout, null, true, false); attached = true }
+        if (!attached) { mp.attachViews(layout, null, true, texture); attached = true }
         val m = Vlc.media(ctx, lib, uri, fds)
         // Start exactly where we left off (more reliable than seeking after "Playing").
         if (startMs > 0) m.addOption(":start-time=" + String.format(java.util.Locale.US, "%.3f", startMs / 1000.0))
-        if (!Picture.isDefault) {
-            m.addOption(":video-filter=adjust")
-            m.addOption(":brightness=" + String.format(java.util.Locale.US, "%.2f", 1f + Picture.brightness * 0.6f))
-            m.addOption(":contrast=" + String.format(java.util.Locale.US, "%.2f", 1f + Picture.contrast * 0.8f))
-            m.addOption(":saturation=" + String.format(java.util.Locale.US, "%.2f", 1f + Picture.saturation))
-        }
         if (NightProcessor.enabled) {
             m.addOption(":audio-filter=compressor")
             m.addOption(":compressor-ratio=4")

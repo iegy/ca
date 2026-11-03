@@ -288,6 +288,8 @@ private fun LookPanel() {
             }
         }
     }
+    var knob by remember { mutableStateOf(Prefs.volumeKnob) }
+    ToggleRow(stringResource(R.string.look_knob), knob) { knob = it; Prefs.volumeKnob = it }
     ToggleRow(stringResource(R.string.look_click), click) { click = it; Prefs.clickSound = it }
     ToggleRow(stringResource(R.string.look_silence), silence) { silence = it; Prefs.skipSilence = it }
 }

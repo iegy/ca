@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -294,3 +295,66 @@ fun Modifier.scrollWithBar(state: androidx.compose.foundation.ScrollState, color
         }
     }
     .verticalScroll(state)
+
+/**
+ * Rotary volume knob: drag around it (270° travel). Each volume step clicks like a detented pot.
+ * [steps] is the number of discrete positions (the system volume steps).
+ */
+@Composable
+fun VolumeKnob(value: Float, steps: Int, onChange: (Float) -> Unit, skin: DeckSkin, modifier: Modifier = Modifier) {
+    val haptic = LocalHapticFeedback.current
+    var v by remember { mutableStateOf(value) }
+    if (kotlin.math.abs(v - value) > 1f / steps && !dragging.value) v = value
+    var lastStep by remember { mutableStateOf((value * steps).toInt()) }
+    Canvas(
+        modifier.pointerInput(steps) {
+            detectDragGestures(
+                onDragStart = { dragging.value = true },
+                onDragEnd = { dragging.value = false },
+                onDragCancel = { dragging.value = false },
+            ) { change, _ ->
+                change.consume()
+                val c = Offset(size.width / 2f, size.height / 2f)
+                val prev = change.previousPosition - c
+                val now = change.position - c
+                var d = Math.toDegrees(kotlin.math.atan2(now.y.toDouble(), now.x.toDouble()) - kotlin.math.atan2(prev.y.toDouble(), prev.x.toDouble())).toFloat()
+                if (d > 180) d -= 360f; if (d < -180) d += 360f
+                v = (v + d / 270f).coerceIn(0f, 1f)
+                val step = kotlin.math.round(v * steps).toInt()
+                if (step != lastStep) {
+                    lastStep = step
+                    Clicker.tick()
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onChange(step / steps.toFloat())
+                }
+            }
+        }
+    ) {
+        val r = size.minDimension / 2f
+        val ctr = center
+        // Scale marks.
+        for (i in 0..10) {
+            val a = Math.toRadians((135 + 27.0 * i))
+            val o = Offset(ctr.x + (r * 0.98f * cos(a)).toFloat(), ctr.y + (r * 0.98f * sin(a)).toFloat())
+            val inr = Offset(ctr.x + (r * 0.84f * cos(a)).toFloat(), ctr.y + (r * 0.84f * sin(a)).toFloat())
+            drawLine(if (i <= (v * 10).toInt()) skin.accent else Color.Black.copy(alpha = 0.45f), inr, o, if (i % 5 == 0) 3f else 2f)
+        }
+        val kr = r * 0.74f
+        drawCircle(Color.Black.copy(alpha = 0.45f), kr + 3f, ctr.copy(y = ctr.y + 4f))
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFF2F2F5), Color(0xFFB8BBC2), Color(0xFF6E727A)), Offset(ctr.x - kr * 0.35f, ctr.y - kr * 0.35f), kr * 1.6f), kr, ctr)
+        // Knurled edge.
+        val ang = 135f + v * 270f
+        rotate(ang, ctr) {
+            for (k in 0 until 36) {
+                val a = Math.toRadians(k * 10.0)
+                drawLine(Color.Black.copy(alpha = 0.18f),
+                    Offset(ctr.x + (kr * 0.86f * cos(a)).toFloat(), ctr.y + (kr * 0.86f * sin(a)).toFloat()),
+                    Offset(ctr.x + (kr * cos(a)).toFloat(), ctr.y + (kr * sin(a)).toFloat()), 1.5f)
+            }
+            drawCircle(Color(0xFFDADDE2), kr * 0.62f, ctr)
+            drawLine(skin.accent, Offset(ctr.x + kr * 0.15f, ctr.y), Offset(ctr.x + kr * 0.8f, ctr.y), 5f, StrokeCap.Round)
+        }
+    }
+}
+
+private val dragging = mutableStateOf(false)

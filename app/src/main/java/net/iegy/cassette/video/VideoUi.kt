@@ -262,7 +262,7 @@ fun VideoScreen(act: VideoPlayerActivity) {
             }
             val hasNext = VideoQueue.index + 1 < VideoQueue.items.size
             // Skip intro (episodes only).
-            if (hasNext && !act.introSkipped && act.duration > 10 * 60_000 && act.position in 5_000..240_000) {
+            if (hasNext && !act.introSkipped && act.startedFrom < 10_000 && act.duration > 10 * 60_000 && act.position in 5_000..240_000) {
                 Text(
                     "⏭ " + stringResource(R.string.skip_intro, Prefs.skipIntroSec), color = Color(0xFF1B1A1F), fontFamily = RetroFonts.brand, fontSize = 18.sp,
                     modifier = Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 120.dp, end = 24.dp)
@@ -522,9 +522,9 @@ private fun TracksAndMoreSheet(act: VideoPlayerActivity, which: Int, crt: Boolea
                     var pb by remember { mutableFloatStateOf(Picture.brightness) }
                     var pc by remember { mutableFloatStateOf(Picture.contrast) }
                     var ps by remember { mutableFloatStateOf(Picture.saturation) }
-                    PicSlider(stringResource(R.string.pic_brightness), pb) { pb = it; Picture.brightness = it }
-                    PicSlider(stringResource(R.string.pic_contrast), pc) { pc = it; Picture.contrast = it }
-                    PicSlider(stringResource(R.string.pic_saturation), ps) { ps = it; Picture.saturation = it }
+                    PicSlider(stringResource(R.string.pic_brightness), pb) { pb = it; Picture.brightness = it; act.applyPicture() }
+                    PicSlider(stringResource(R.string.pic_contrast), pc) { pc = it; Picture.contrast = it; act.applyPicture() }
+                    PicSlider(stringResource(R.string.pic_saturation), ps) { ps = it; Picture.saturation = it; act.applyPicture() }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextBtn(stringResource(R.string.apply_style)) { act.applyPicture() }
                         TextBtn("↺") { pb = 0f; pc = 0f; ps = 0f; Picture.brightness = 0f; Picture.contrast = 0f; Picture.saturation = 0f; act.applyPicture() }

@@ -128,7 +128,7 @@
     <string name="scan_done">Done: %1$d audio files · %2$d videos</string>
     <string name="rack_mixtapes">MY TAPES</string>
     <string name="favorites">★ Favorites</string>
-    <string name="rack_hint_long">TAP · PULL SIDEWAYS INTO THE DECK · HOLD FOR OPTIONS</string>
+    <string name="rack_hint_long">TAP TO PLAY · HOLD FOR OPTIONS · DRAG ⠿ INTO THE DECK</string>
     <string name="m_play">Play</string>
     <string name="m_queue">Add to queue</string>
     <string name="m_fav">Add to favorites</string>
@@ -190,4 +190,6 @@
     <string name="pic_saturation">Colour</string>
     <string name="night_audio">Night mode (clearer dialogue, softer bangs)</string>
     <string name="auto_next">Play the next episode automatically</string>
+    <string name="look_knob">Volume as a rotary knob (with clicks)</string>
+    <string name="drag_handle">Drag into the deck</string>
 </resources>

@@ -89,6 +89,8 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
     var secondCues by mutableStateOf<List<net.iegy.cassette.core.Cue>>(emptyList()); private set
     var secondName by mutableStateOf<String?>(null); private set
     var introSkipped by mutableStateOf(false)
+    /** Where playback of the current video began; skip-intro only makes sense from the start. */
+    var startedFrom by mutableLongStateOf(0L); private set
     var nextCancelled by mutableStateOf(false)
     val preview by lazy { SeekPreview(this) }
 
@@ -161,8 +163,10 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
             "EXO" -> false
             else -> Formats.preferVlc(item.uri, item.path ?: item.title, true)
         }
-        val e: VideoEngine = if (useVlc) VlcEngine(this, this) else ExoEngine(this, this)
+        val texture = !Picture.isDefault
+        val e: VideoEngine = if (useVlc) VlcEngine(this, this, texture) else ExoEngine(this, this, texture)
         host.addView(e.view, 0)
+        if (texture) host.post { applyPaint() }
         engine = e
         e.setScale(if (scale in e.scaleModes()) scale else ScaleMode.FIT)
         val saved = Prefs.resumePos(item.uri.toString())
@@ -176,6 +180,7 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
             secondCues = emptyList(); secondName = null; introSkipped = false; nextCancelled = false
         }
         val added = extraSubs.toList()
+        startedFrom = start
         lifecycleScope.launch {
             val subs = withContext(Dispatchers.IO) {
                 SubtitleUtil.sidecars(item.path).mapNotNull { SubtitleUtil.normalize(this@VideoPlayerActivity, android.net.Uri.fromFile(it), it.name) }
@@ -262,9 +267,24 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
         }
     }
 
+    /** Live colour correction; switches to a TextureView (one quick reload) the first time it's needed. */
     fun applyPicture() {
         val e = engine ?: return
-        if (!e.applyPicture()) openCurrent(e.position, e.name)
+        if (!Picture.isDefault && !e.usesTexture) { openCurrent(e.position, e.name); return }
+        applyPaint()
+    }
+
+    private fun applyPaint() {
+        val tv = findTexture(host) ?: return
+        val p = Picture.paint()
+        tv.setLayerPaint(p)
+        tv.invalidate()
+    }
+
+    private fun findTexture(v: View): android.view.TextureView? {
+        if (v is android.view.TextureView) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) findTexture(v.getChildAt(i))?.let { return it }
+        return null
     }
 
     fun setNight(on: Boolean) {
@@ -383,6 +403,13 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
 
     // ---------- screenshot ----------
     fun screenshot() {
+        findTexture(host)?.bitmap?.let { b ->
+            lifecycleScope.launch {
+                val ok = withContext(Dispatchers.IO) { saveBitmap(b) }
+                osdMessage = if (ok) getString(R.string.shot_saved) else "✕"
+            }
+            return
+        }
         val sv = findSurface(host) ?: run { toast("✕"); return }
         if (sv.width <= 0) return
         val bmp = Bitmap.createBitmap(sv.width, sv.height, Bitmap.Config.ARGB_8888)

@@ -63,6 +63,21 @@ object Picture {
     @Volatile var contrast = 0f
     @Volatile var saturation = 0f
     val isDefault get() = brightness == 0f && contrast == 0f && saturation == 0f
+
+    /** Colour matrix applied to the video TextureView: works the same for both engines. */
+    fun paint(): android.graphics.Paint? {
+        if (isDefault) return null
+        val m = android.graphics.ColorMatrix().apply { setSaturation(1f + saturation) }
+        val c = 1f + contrast * 0.8f
+        val t = (1f - c) * 128f + brightness * 90f
+        m.postConcat(android.graphics.ColorMatrix(floatArrayOf(
+            c, 0f, 0f, 0f, t,
+            0f, c, 0f, 0f, t,
+            0f, 0f, c, 0f, t,
+            0f, 0f, 0f, 1f, 0f,
+        )))
+        return android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(m) }
+    }
 }
 
 /** Frames for the scrub preview, decoded off the main thread on a single worker. */

@@ -91,6 +91,7 @@ import net.iegy.cassette.ui.common.TapeStyle
 import net.iegy.cassette.ui.common.Clicker
 import net.iegy.cassette.ui.common.DeckSkin
 import net.iegy.cassette.ui.common.Fader
+import net.iegy.cassette.ui.common.VolumeKnob
 import net.iegy.cassette.ui.common.LabelColors
 import net.iegy.cassette.ui.common.LcdStrip
 import net.iegy.cassette.ui.common.Ltr
@@ -365,7 +366,7 @@ fun Deck(
                 }
             }
             PhoneJack(sk)
-            SystemVolumeFader(sk, Modifier.weight(1f).width(48.dp).padding(vertical = 8.dp))
+            SystemVolumeFader(sk, Modifier.weight(1f).width(80.dp).padding(vertical = 8.dp))
             RoundKey(sk.accent, stringResource(R.string.key_menu)) { menu = true }
         }
     } }
@@ -413,12 +414,16 @@ private fun SystemVolumeFader(sk: DeckSkin, modifier: Modifier) {
     LaunchedEffect(Unit) {
         while (true) { delay(1000); v = am.getStreamVolume(AudioManager.STREAM_MUSIC) / max.toFloat() }
     }
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    val ver by Prefs.version.collectAsState()
+    val knob = remember(ver) { Prefs.volumeKnob }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text(stringResource(R.string.deck_volume), fontSize = 9.sp, fontFamily = RetroFonts.brand, color = sk.keyText.copy(alpha = 0.7f))
-        Fader(v, {
+        val set: (Float) -> Unit = {
             v = it
-            am.setStreamVolume(AudioManager.STREAM_MUSIC, (it * max).toInt().coerceIn(0, max), 0)
-        }, sk, Modifier.weight(1f).fillMaxWidth())
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, kotlin.math.round(it * max).toInt().coerceIn(0, max), 0)
+        }
+        if (knob) VolumeKnob(v, max, set, sk, Modifier.requiredSize(80.dp).padding(top = 4.dp))
+        else Fader(v, set, sk, Modifier.weight(1f).fillMaxWidth())
     }
 }
 

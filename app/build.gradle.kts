@@ -20,8 +20,8 @@ android {
         applicationId = "net.iegy.cassette"
         minSdk = 24
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.2.1"
+        versionCode = 8
+        versionName = "1.2.2"
     }
 
     signingConfigs {
@@ -102,7 +102,6 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-smoothstreaming:$media3")
     implementation("androidx.media3:media3-session:$media3")
     implementation("androidx.media3:media3-ui:$media3")
-    implementation("androidx.media3:media3-effect:$media3")
     implementation("androidx.media3:media3-cast:$media3")
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:$media3+1")
 

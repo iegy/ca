@@ -9,6 +9,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.ui.input.pointer.positionChange
 import net.iegy.cassette.core.Prefs
 import net.iegy.cassette.ui.common.P
@@ -234,22 +236,6 @@ private fun TapeSpine(
             .shadow(3.dp, RoundedCornerShape(4.dp))
             .clip(RoundedCornerShape(4.dp))
             .background(bg)
-            // Pull a tape sideways out of the rack to drag it; vertical moves keep scrolling the shelf.
-            .pointerInput(tape.key) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    var start: Offset? = null
-                    val pulled = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
-                        change.consume(); start = change.position
-                    }
-                    if (pulled != null) {
-                        onDragStart(tape, origin + (start ?: pulled.position))
-                        val ok = drag(pulled.id) { change -> onDrag(change.positionChange()); change.consume() }
-                        onDragEnd()
-                        @Suppress("UNUSED_VARIABLE") val unused = ok
-                    }
-                }
-            }
             .combinedClickable(onLongClick = { onMenu(tape) }) { onInsert(tape) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -265,7 +251,23 @@ private fun TapeSpine(
         }
         Text(tape.subtitle.take(14), color = ink.copy(alpha = 0.6f), fontFamily = RetroFonts.brand, fontSize = 11.sp, maxLines = 1)
         Spacer(Modifier.width(6.dp))
-        Box(Modifier.width(if (classic) 4.dp else 0.dp).fillMaxHeight().background(tape.color.copy(alpha = 0.6f)))
-        Spacer(Modifier.width(if (classic) 0.dp else 8.dp))
+        // Grab handle: dragging starts only from here, so taps and long-presses on the label stay precise.
+        var handleOrigin by remember { mutableStateOf(Offset.Zero) }
+        Box(
+            Modifier.width(40.dp).fillMaxHeight()
+                .background(if (classic) tape.color else Color.Black.copy(alpha = 0.22f))
+                .onGloballyPositioned { handleOrigin = it.boundsInRoot().topLeft }
+                .pointerInput(tape.key) {
+                    detectDragGestures(
+                        onDragStart = { onDragStart(tape, handleOrigin + it) },
+                        onDrag = { change, amount -> change.consume(); onDrag(amount) },
+                        onDragEnd = onDragEnd,
+                        onDragCancel = onDragEnd,
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Default.DragIndicator, stringResource(R.string.drag_handle), tint = if (classic) labelInk(tape.color) else ink.copy(alpha = 0.8f))
+        }
     }
 }

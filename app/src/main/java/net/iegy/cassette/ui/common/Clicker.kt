@@ -17,6 +17,7 @@ object Clicker {
     private var pool: SoundPool? = null
     private var clunk = 0
     private var latch = 0
+    private var tick = 0
 
     fun init(ctx: Context) {
         if (pool != null) return
@@ -26,6 +27,7 @@ object Clicker {
         ).build()
         clunk = p.load(write(ctx, "clunk.wav", 0.07, 95.0, 0.55), 1)
         latch = p.load(write(ctx, "latch.wav", 0.12, 70.0, 0.75), 1)
+        tick = p.load(write(ctx, "tick.wav", 0.018, 2600.0, 0.35), 1)
         pool = p
     }
 
@@ -56,5 +58,7 @@ object Clicker {
     }
 
     fun click() { if (Prefs.clickSound) pool?.play(clunk, 0.6f, 0.6f, 1, 0, 1f) }
+    /** Detent of the volume knob. */
+    fun tick() { if (Prefs.clickSound) pool?.play(tick, 0.45f, 0.45f, 1, 0, 1f) }
     fun latch() { if (Prefs.clickSound) pool?.play(latch, 0.8f, 0.8f, 1, 0, 1f) }
 }
