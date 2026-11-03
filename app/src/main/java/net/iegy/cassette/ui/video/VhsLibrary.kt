@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -92,11 +93,18 @@ fun VhsLibrary(wide: Boolean) {
         }
     } }
     var continueList by remember { mutableStateOf<List<Video>>(emptyList()) }
-    LaunchedEffect(videos, ver) {
+    var laterList by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var edits by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(videos, ver, edits) {
         continueList = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            videos.asSequence().filter { Prefs.resumePos(MediaRepository.playUri(it.uri, it.path).toString()) > 0 }.take(12).toList()
+            videos.asSequence().filter { Prefs.resumePos(MediaRepository.playUri(it.uri, it.path).toString()) > 0 }.take(20).toList()
+        }
+        laterList = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val byKey = videos.associateBy { MediaRepository.playUri(it.uri, it.path).toString() }
+            Prefs.watchLater.mapNotNull { byKey[it] }
         }
     }
+    val changed: () -> Unit = { edits++ }
 
     fun open(v: Video, from: List<Video>) {
         VideoQueue.open(ctx, from.map { it.toItem() }, from.indexOf(v))
@@ -108,6 +116,13 @@ fun VhsLibrary(wide: Boolean) {
                 Text(stringResource(R.string.vhs_title), color = P.text, fontFamily = RetroFonts.brand, fontSize = 28.sp, letterSpacing = 4.sp)
                 Text("SP ▶ ${list.size} TAPES", color = P.vcr, fontFamily = RetroFonts.vcr, fontSize = 18.sp)
             }
+            // Continuous (TikTok-style) viewing of the videos currently shown.
+            Text(
+                "▶ " + stringResource(R.string.reels), color = P.onAccent, fontFamily = RetroFonts.brand, fontSize = 15.sp,
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(P.accent)
+                    .clickable { if (list.isNotEmpty()) net.iegy.cassette.video.ReelsActivity.open(ctx, list.map { it.toItem() }, 0) }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            )
             IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
                 Icon(if (searching) Icons.Default.Close else Icons.Default.Search, null, tint = P.text)
             }
@@ -141,15 +156,21 @@ fun VhsLibrary(wide: Boolean) {
         ) {
             if (continueList.isNotEmpty() && folder == null && query.isBlank()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column {
-                        Text(stringResource(R.string.continue_watching), color = P.accent, fontFamily = RetroFonts.brand, fontSize = 18.sp, letterSpacing = 2.sp)
-                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            continueList.forEach { v -> Box(Modifier.width(180.dp)) { VhsCard(v) { open(v, continueList) } } }
-                        }
-                    }
+                    Shelf(stringResource(R.string.continue_watching), continueList,
+                        onClear = { continueList.forEach { Prefs.clearResume(MediaRepository.playUri(it.uri, it.path).toString()) }; changed() },
+                        onRemove = { v -> Prefs.clearResume(MediaRepository.playUri(v.uri, v.path).toString()); changed() },
+                        onOpen = { v -> open(v, continueList) }, onChanged = changed)
                 }
             }
-            items(list, key = { it.id }) { v -> VhsCard(v) { open(v, list) } }
+            if (laterList.isNotEmpty() && folder == null && query.isBlank()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Shelf("⏱ " + stringResource(R.string.watch_later), laterList,
+                        onClear = { Prefs.watchLater = emptyList(); changed() },
+                        onRemove = { v -> Prefs.watchLater = Prefs.watchLater - MediaRepository.playUri(v.uri, v.path).toString(); changed() },
+                        onOpen = { v -> open(v, laterList) }, onChanged = changed)
+                }
+            }
+            items(list, key = { it.id }) { v -> VhsCard(v, onChanged = changed) { open(v, list) } }
         }
     }
 }
@@ -164,8 +185,30 @@ private fun Pill(text: String, on: Boolean, small: Boolean = false, onClick: () 
     )
 }
 
+/** A horizontal shelf (Continue watching / Watch later) the user can edit. */
 @Composable
-private fun VhsCard(v: Video, onClick: () -> Unit) {
+private fun Shelf(title: String, items: List<Video>, onClear: () -> Unit, onRemove: (Video) -> Unit, onOpen: (Video) -> Unit, onChanged: () -> Unit) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = P.accent, fontFamily = RetroFonts.brand, fontSize = 18.sp, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.clear_all), color = P.muted, fontFamily = RetroFonts.ui, fontSize = 13.sp,
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClear).padding(horizontal = 10.dp, vertical = 4.dp))
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items.forEach { v ->
+                Box(Modifier.width(180.dp)) {
+                    VhsCard(v, onChanged = onChanged) { onOpen(v) }
+                    Text("✕", color = Color.White, fontSize = 14.sp,
+                        modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.7f))
+                            .clickable { onRemove(v) }.padding(horizontal = 8.dp, vertical = 2.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VhsCard(v: Video, onChanged: () -> Unit = {}, onClick: () -> Unit) {
     var ask by remember { mutableStateOf(false) }
     var noJisr by remember { mutableStateOf(false) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -178,6 +221,16 @@ private fun VhsCard(v: Video, onClick: () -> Unit) {
                 val share = listOf(MediaRepository.playUri(v.uri, v.path))
                 androidx.compose.material3.TextButton(onClick = { ask = false; if (!net.iegy.cassette.core.Share.viaJisr(ctx, share, "video/*")) noJisr = true }) { Text("🌉 " + stringResource(R.string.share_jisr)) }
                 androidx.compose.material3.TextButton(onClick = { ask = false; net.iegy.cassette.core.Share.any(ctx, share, "video/*") }) { Text("↗ " + stringResource(R.string.share_other)) }
+                val key = MediaRepository.playUri(v.uri, v.path).toString()
+                val later = key in Prefs.watchLater
+                androidx.compose.material3.TextButton(onClick = {
+                    ask = false
+                    Prefs.watchLater = if (later) Prefs.watchLater - key else listOf(key) + Prefs.watchLater
+                    onChanged()
+                }) { Text("⏱ " + stringResource(if (later) R.string.later_remove else R.string.later_add)) }
+                if (Prefs.resumePos(key) > 0) androidx.compose.material3.TextButton(onClick = { ask = false; Prefs.clearResume(key); onChanged() }) {
+                    Text("↺ " + stringResource(R.string.continue_remove))
+                }
                 androidx.compose.material3.TextButton(onClick = { ask = false; MediaRepository.setHidden(MediaRepository.playUri(v.uri, v.path).toString(), true) }) { Text("🔒 " + stringResource(R.string.vault_hide)) }
             }
         },

@@ -260,4 +260,14 @@
     <string name="m_open">عرض المقاطع</string>
     <string name="m_play_all">تشغيل الكل</string>
     <string name="m_shuffle">عشوائي</string>
+    <string name="reels">متواصل</string>
+    <string name="watch_later">شاهد لاحقًا</string>
+    <string name="clear_all">مسح الكل</string>
+    <string name="later_add">شاهد لاحقًا</string>
+    <string name="later_remove">إزالة من شاهد لاحقًا</string>
+    <string name="continue_remove">إزالة من أكمل المشاهدة</string>
+    <string name="reels_auto">التالي تلقائيًا ▾</string>
+    <string name="reels_loop">تكرار ⟲</string>
+    <string name="reels_failed">الفيديو ده مش هيشتغل هنا.</string>
+    <string name="reels_open_full">المشغل الكامل</string>
 </resources>

@@ -104,6 +104,13 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density"
             android:theme="@style/Theme.Cassette.Player" />
 
+        <activity
+            android:name=".video.ReelsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:theme="@style/Theme.Cassette.Player" />
+
         <service
             android:name=".playback.AudioService"
             android:exported="true"

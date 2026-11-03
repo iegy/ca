@@ -260,4 +260,14 @@
     <string name="m_open">Show tracks</string>
     <string name="m_play_all">PLAY ALL</string>
     <string name="m_shuffle">SHUFFLE</string>
+    <string name="reels">CONTINUOUS</string>
+    <string name="watch_later">Watch later</string>
+    <string name="clear_all">Clear all</string>
+    <string name="later_add">Watch later</string>
+    <string name="later_remove">Remove from Watch later</string>
+    <string name="continue_remove">Remove from Continue watching</string>
+    <string name="reels_auto">Auto next ▾</string>
+    <string name="reels_loop">Loop ⟲</string>
+    <string name="reels_failed">This video can\'t play here.</string>
+    <string name="reels_open_full">Full player</string>
 </resources>

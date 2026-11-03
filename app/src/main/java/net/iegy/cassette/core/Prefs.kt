@@ -100,6 +100,14 @@ object Prefs {
         else if (pos > 5_000) putLong("pos_" + key.hashCode(), pos)
     }
 
+    fun clearResume(key: String) = put { remove("pos_" + key.hashCode()) }
+
+    /** "Watch later" list, newest first (keys are playback uris). */
+    var watchLater: List<String>
+        get() = s("watch_later", "").split('\n').filter { it.isNotBlank() }
+        set(v) = put { putString("watch_later", v.distinct().joinToString("\n")) }
+    var reelsAutoNext: Boolean get() = b("reels_next", true); set(v) = put { putBoolean("reels_next", v) }
+
     fun bookmarks(key: String): List<Long> =
         s("bm_" + key.hashCode(), "").split(',').mapNotNull { it.toLongOrNull() }.sorted()
     fun setBookmarks(key: String, list: List<Long>) = put { putString("bm_" + key.hashCode(), list.distinct().sorted().joinToString(",")) }
