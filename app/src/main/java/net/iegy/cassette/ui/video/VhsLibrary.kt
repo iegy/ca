@@ -183,7 +183,8 @@ private fun VhsCard(v: Video, onClick: () -> Unit) {
         },
         confirmButton = {},
         dismissButton = { androidx.compose.material3.TextButton(onClick = { ask = false }) { Text(stringResource(R.string.cancel)) } },
-    )    val thumb by rememberArt(v.uri, 240, v.id)
+    )
+    val thumb by rememberArt(v.uri, 240, v.id)
     val resume = Prefs.resumePos(MediaRepository.playUri(v.uri, v.path).toString())
     val badge = when {
         v.height >= 2000 || v.width >= 3800 -> "4K"
