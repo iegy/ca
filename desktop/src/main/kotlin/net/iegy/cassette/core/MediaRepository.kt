@@ -42,7 +42,19 @@ object MediaRepository {
     /** Default library folders on Windows. */
     fun defaultFolders(): List<String> {
         val home = System.getProperty("user.home")
-        return listOf("Music", "Videos", "Downloads").map { File(home, it).path }.filter { File(it).isDirectory }
+        val out = LinkedHashSet<String>()
+        // The real Music / Videos / Downloads, even when Windows moved them (OneDrive, another drive).
+        if (net.iegy.cassette.desktop.AppDirs.isWindows) runCatching {
+            val k = com.sun.jna.platform.win32.KnownFolders::class.java
+            listOf("FOLDERID_Music", "FOLDERID_Videos", "FOLDERID_Downloads").forEach { n ->
+                runCatching {
+                    val guid = k.getField(n).get(null) as com.sun.jna.platform.win32.Guid.GUID
+                    com.sun.jna.platform.win32.Shell32Util.getKnownFolderPath(guid)?.let { out += it }
+                }
+            }
+        }
+        listOf("Music", "Videos", "Downloads", "OneDrive/Music", "OneDrive/Videos").forEach { out += File(home, it).path }
+        return out.filter { File(it).isDirectory }.distinctBy { File(it).canonicalPath.lowercase() }
     }
 
     fun folders(): List<String> = Prefs.libraryFolders.ifEmpty { defaultFolders() }

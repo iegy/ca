@@ -33,7 +33,7 @@ class VlcEngine(private val listener: EngineListener) : VideoEngine {
         val fmt = object : BufferFormatCallback {
             override fun getBufferFormat(w: Int, h: Int): BufferFormat {
                 // Very large sources are scaled by libVLC to keep the copy cheap.
-                val s = minOf(1f, 2560f / w.coerceAtLeast(1), 1440f / h.coerceAtLeast(1))
+                val s = minOf(1f, 1920f / w.coerceAtLeast(1), 1080f / h.coerceAtLeast(1))
                 return RV32BufferFormat((w * s).toInt().coerceAtLeast(2) and 1.inv(), (h * s).toInt().coerceAtLeast(2) and 1.inv())
             }
             override fun allocatedBuffers(buffers: Array<out ByteBuffer>) {}
@@ -82,7 +82,8 @@ class VlcEngine(private val listener: EngineListener) : VideoEngine {
 
     override fun audioTracks(): List<TrackOption> {
         val cur = mp.audio().track()
-        return mp.audio().trackDescriptions().filter { it.id() >= 0 }.map { TrackOption(it.id().toString(), it.description(), it.id() == cur) }
+        val list = mp.audio().trackDescriptions().filter { it.id() >= 0 }
+        return list.map { TrackOption(it.id().toString(), if (list.size == 1) it.description().replace(Regex("\\s*-\\s*\\[[^]]*]"), "") else it.description(), it.id() == cur) }
     }
     override fun subtitleTracks(): List<TrackOption> {
         val cur = mp.subpictures().track()

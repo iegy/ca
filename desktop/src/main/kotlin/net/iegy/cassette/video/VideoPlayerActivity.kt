@@ -64,6 +64,7 @@ class VideoPlayerActivity : android.content.Context(), EngineListener {
     var introSkipped by mutableStateOf(false)
     var startedFrom by mutableLongStateOf(0L); private set
     var nextCancelled by mutableStateOf(false)
+    var requestSheet by mutableIntStateOf(0)
     /** Windows extras. */
     var rotation by mutableIntStateOf(0); private set
     var dim by mutableFloatStateOf(0f); private set
@@ -100,8 +101,9 @@ class VideoPlayerActivity : android.content.Context(), EngineListener {
 
     private fun newEngine(vlc: Boolean): VideoEngine? {
         val wantMpv = !vlc && Natives.mpvDir != null
+        if (!vlc && Natives.mpvDir == null) osdMessage = "Mo1 ✕ (missing) → Mo2"
         return runCatching { if (wantMpv) MpvEngine(this) else VlcEngine(this) }
-            .onFailure { System.err.println("engine start failed: $it"); it.printStackTrace() }
+            .onFailure { System.err.println("engine start failed: $it"); it.printStackTrace(); osdMessage = (if (wantMpv) "Mo1" else "Mo2") + " ✕ " + (it.message ?: it.javaClass.simpleName).take(60) }
             .recoverCatching { if (wantMpv) VlcEngine(this) else MpvEngine(this) }
             .onFailure { errorText = "No media engine could start: ${it.message}" }
             .getOrNull()
@@ -132,7 +134,7 @@ class VideoPlayerActivity : android.content.Context(), EngineListener {
         }
         val added = extraSubs.toList()
         startedFrom = start
-        if (System.getenv("CASSETTE_DEBUG") != null) System.err.println("video: ${e.name} from $start")
+        System.err.println("video: ${e.name} from $start · ${item.uri}")
         VideoWindows.title.value = item.title
         scope.launch {
             val subs = withContext(Dispatchers.IO) {
@@ -141,6 +143,8 @@ class VideoPlayerActivity : android.content.Context(), EngineListener {
             subFiles = subs
             if (engine === e) {
                 e.open(item.uri, item.title, start, subs)
+                // Opens the file in the scrub-preview decoder now, so the first hover preview is instant.
+                launch { runCatching { preview.frame(net.iegy.cassette.core.MediaRepository.playUri(item.uri, item.path), start + 5000, 320) } }
                 if (speed != 1f) e.setSpeed(speed)
                 e.setBoost(boost)
             }
@@ -237,6 +241,8 @@ class VideoPlayerActivity : android.content.Context(), EngineListener {
 
     fun rotate() { rotation = (rotation + 90) % 360; osdMessage = "⟳ $rotation°" }
 
+    fun toggleFullscreen() { if (inPip) enterPip(); fullscreen = !fullscreen }
+
     fun playAsAudio() {
         val item = current ?: return
         val pos = engine?.position ?: 0
@@ -267,7 +273,7 @@ class VideoPlayerActivity : android.content.Context(), EngineListener {
         if (Prefs.autoNext && !nextCancelled && VideoQueue.index + 1 < VideoQueue.items.size) next() else isPlaying = false
     } }
 
-    override fun onError(message: String) { scope.launch {
+    override fun onError(message: String) { System.err.println("engine error: $message"); scope.launch {
         val e = engine
         if (e != null && e.name == "EXO") { osdMessage = "Mo1 ✕ → Mo2"; openCurrent(e.position, "VLC") } else errorText = message
     } }

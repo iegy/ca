@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
@@ -130,11 +131,22 @@ fun VideoScreen(act: VideoPlayerActivity) {
     }
     LaunchedEffect(act.osdMessage) { if (act.osdMessage != null) { delay(1600); act.osdMessage = null } }
     LaunchedEffect(gestureText) { if (gestureText != null && seekPreview == null) { delay(900); gestureText = null } }
+    LaunchedEffect(act.requestSheet) { if (act.requestSheet != 0) { sheet = act.requestSheet; act.requestSheet = 0 } }
     LaunchedEffect(act.resumedFrom) { if (act.resumedFrom > 0) { delay(6000); act.resumedFrom = 0 } }
 
     BackHandler(locked) { }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(Color.Black).then(
+        // PC: moving the mouse shows the controls, like VLC.
+        if (!net.iegy.cassette.ui.common.Platform.desktop) Modifier else Modifier.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Move) { controls = true; lastTouch = System.currentTimeMillis() }
+                }
+            }
+        }
+    )) {
         AndroidView(factory = { act.host }, modifier = Modifier.fillMaxSize())
         if (crt && !act.inPip) CrtOverlay()
 
@@ -151,7 +163,7 @@ fun VideoScreen(act: VideoPlayerActivity) {
                                 when {
                                     p.x < size.width * 0.35f -> { act.seekBy(-step); gestureText = "◀◀ ${Prefs.seekStep}s" }
                                     p.x > size.width * 0.65f -> { act.seekBy(step); gestureText = "${Prefs.seekStep}s ▶▶" }
-                                    else -> act.togglePlay()
+                                    else -> if (net.iegy.cassette.ui.common.Platform.desktop) act.toggleFullscreen() else act.togglePlay()
                                 }
                             },
                         )
@@ -368,7 +380,8 @@ private fun Controls(act: VideoPlayerActivity, crt: Boolean, onCrt: (Boolean) ->
                 Small(Icons.Default.ScreenRotation) { act.rotate() }
                 Small(Icons.Default.PictureInPictureAlt) { act.enterPip() }
                 Small(Icons.Default.PhotoCamera) { act.screenshot() }
-                Small(Icons.Default.AspectRatio) { act.cycleScale() }
+                if (net.iegy.cassette.ui.common.Platform.desktop) Small(Icons.Default.Fullscreen) { act.toggleFullscreen() }
+                else Small(Icons.Default.AspectRatio) { act.cycleScale() }
             }
         }
     }
@@ -399,32 +412,47 @@ private fun Chip(text: String, on: Boolean = false, onClick: () -> Unit) {
 @Composable
 private fun SeekBar(act: VideoPlayerActivity) {
     var drag by remember { mutableStateOf<Float?>(null) }
+    /** Mouse hovering over the bar (PC, or a mouse on a tablet): preview without seeking. */
+    var hover by remember { mutableStateOf<Float?>(null) }
     val d = act.duration
     val p = drag ?: if (d > 0) act.position.toFloat() / d else 0f
+    val look = drag ?: hover
     val bms = act.bookmarks
     val chs = remember(act.tracksVersion, act.engine, d) { act.engine?.chapters()?.map { it.first }.orEmpty() }
     var thumb by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var barW by remember { mutableIntStateOf(1) }
-    LaunchedEffect(drag) {
-        val f = drag ?: run { thumb = null; return@LaunchedEffect }
+    LaunchedEffect(look) {
+        val f = look ?: run { thumb = null; return@LaunchedEffect }
         delay(90)
         val item = act.current ?: return@LaunchedEffect
         val uri = net.iegy.cassette.core.MediaRepository.playUri(item.uri, item.path)
         thumb = act.preview.frame(uri, (f * d).toLong(), 320)?.asImageBitmap() ?: thumb
     }
     Ltr { Box {
-    if (drag != null && thumb != null) {
-        val x = with(androidx.compose.ui.platform.LocalDensity.current) { ((drag!! * barW).toDp() - 80.dp).coerceAtLeast(0.dp) }
+    if (look != null && thumb != null) {
+        val x = with(androidx.compose.ui.platform.LocalDensity.current) { ((look * barW).toDp() - 80.dp).coerceAtLeast(0.dp) }
         Column(Modifier.padding(start = x).offset(y = (-110).dp), horizontalAlignment = Alignment.CenterHorizontally) {
             androidx.compose.foundation.Image(thumb!!, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.width(160.dp).height(90.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black))
-            Text(Formats.time((drag!! * d).toLong()), style = vcrStyle.copy(color = Color.White), fontSize = 18.sp)
+            Text(Formats.time((look * d).toLong()), style = vcrStyle.copy(color = Color.White), fontSize = 18.sp)
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.onSizeChanged { barW = it.width }) {
         Text(Formats.time((p * d).toLong()), style = vcrStyle.copy(color = Color.White), fontSize = 20.sp)
         Canvas(
             Modifier.weight(1f).height(30.dp).padding(horizontal = 10.dp)
+                .pointerInput(d) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val e = awaitPointerEvent()
+                            when (e.type) {
+                                androidx.compose.ui.input.pointer.PointerEventType.Move, androidx.compose.ui.input.pointer.PointerEventType.Enter ->
+                                    if (!e.changes.any { it.pressed }) hover = (e.changes.first().position.x / size.width).coerceIn(0f, 1f)
+                                androidx.compose.ui.input.pointer.PointerEventType.Exit -> hover = null
+                            }
+                        }
+                    }
+                }
                 .pointerInput(d) { detectTapGestures { act.seekTo((it.x / size.width * d).toLong()) } }
                 .pointerInput(d) {
                     detectHorizontalDragGestures(

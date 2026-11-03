@@ -96,6 +96,10 @@ jobs:
           7z x -y -ompv-x mpv.7z >/dev/null
           mkdir -p desktop/resources/windows/mpv
           cp mpv-x/libmpv-2.dll desktop/resources/windows/mpv/
+          # libmpv links to the Vulkan loader, which PCs without a Vulkan-capable GPU driver don't have.
+          # Ship it next to libmpv (Windows looks there first for libmpv's own dependencies).
+          /c/msys64/usr/bin/bash -lc "pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-vulkan-loader" >/dev/null
+          cp /c/msys64/ucrt64/bin/vulkan-1.dll desktop/resources/windows/mpv/
           ls -la desktop/resources/windows/mpv
       - name: Build installer and portable app
         run: ./gradlew :desktop:packageExe :desktop:createDistributable --no-daemon

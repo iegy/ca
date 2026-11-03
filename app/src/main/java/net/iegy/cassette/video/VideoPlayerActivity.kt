@@ -92,6 +92,8 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
     /** Where playback of the current video began; skip-intro only makes sense from the start. */
     var startedFrom by mutableLongStateOf(0L); private set
     var nextCancelled by mutableStateOf(false)
+    /** Asks the video screen to open one of its sheets (used by the Windows right-click menu). */
+    var requestSheet by mutableIntStateOf(0)
     val preview by lazy { SeekPreview(this) }
 
     lateinit var host: FrameLayout
@@ -360,6 +362,9 @@ class VideoPlayerActivity : AppCompatActivity(), EngineListener {
         requestedOrientation = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
+
+    /** Phones are always full screen; the shared screen only shows this button on Windows. */
+    fun toggleFullscreen() = rotate()
 
     fun playAsAudio() {
         val item = current ?: return

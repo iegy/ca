@@ -34,7 +34,7 @@ class MpvEngine(private val listener: EngineListener) : VideoEngine {
             val dw = m.get("dwidth")?.toIntOrNull() ?: 0
             val dh = m.get("dheight")?.toIntOrNull() ?: 0
             if (dw <= 0 || dh <= 0) continue
-            val s = minOf(1f, 2560f / dw, 1440f / dh)
+            val s = minOf(1f, 1920f / dw, 1080f / dh)
             val w = (dw * s).toInt().coerceAtLeast(2); val h = (dh * s).toInt().coerceAtLeast(2)
             val need = w.toLong() * h * 4
             val b = buf?.takeIf { it.size() >= need } ?: Memory(need).also { buf = it }

@@ -50,17 +50,23 @@ interface MpvLib : Library {
         const val PARAM_SW_STRIDE = 19
         const val PARAM_SW_POINTER = 20
 
+        @Volatile var loadError: String? = null
         val lib: MpvLib? by lazy {
             runCatching {
+                // No Vulkan driver on this PC: use the loader shipped next to libmpv.
+                val sys = System.getenv("SystemRoot")?.let { java.io.File(it, "System32/vulkan-1.dll") }
+                val own = Natives.mpvDir?.let { java.io.File(it, "vulkan-1.dll") }
+                if (own != null && own.exists() && sys != null && !sys.exists()) runCatching { com.sun.jna.NativeLibrary.getInstance(own.absolutePath) }
+                    .onFailure { System.err.println("vulkan loader: $it") }
                 Native.load(Natives.mpvLibName(), MpvLib::class.java, mapOf(Library.OPTION_STRING_ENCODING to "UTF-8"))
-            }.onFailure { System.err.println("libmpv not available: $it") }.getOrNull()
+            }.onFailure { System.err.println("libmpv not available: $it"); loadError = it.message }.getOrNull()
         }
     }
 }
 
 /** One mpv instance. Thin, synchronous helpers around the client API. */
 class Mpv(options: Map<String, String> = emptyMap()) {
-    private val lib = MpvLib.lib ?: error("Mo1 engine (mpv) is not installed")
+    private val lib = MpvLib.lib ?: error("Mo1 could not load: " + (MpvLib.loadError ?: "libmpv missing"))
     val h: Pointer = lib.mpv_create() ?: error("mpv_create failed")
     @Volatile var alive = true; private set
 

@@ -82,6 +82,14 @@ fun main(args: Array<String>) {
     System.setProperty("jna.encoding", "UTF-8")
     if (AppDirs.isWindows && System.getProperty("skiko.renderApi") == null) System.setProperty("skiko.renderApi", "DIRECT3D")
     if (SingleInstance.forward(args)) return
+    // A log next to the settings, so problems on someone's PC can be read afterwards.
+    runCatching {
+        val f = java.io.File(AppDirs.data, "log.txt")
+        if (f.length() > 2_000_000) f.delete()
+        val out = java.io.PrintStream(java.io.FileOutputStream(f, true), true, "UTF-8")
+        out.println("---- Cassette ${net.iegy.cassette.BuildConfig.VERSION_NAME} ${java.util.Date()} ${System.getProperty("os.name")} ${System.getProperty("os.version")}")
+        System.setErr(out)
+    }
     net.iegy.cassette.core.Crash.install()
     Prefs.init(App)
     net.iegy.cassette.core.Mixtapes.init(App)
@@ -180,7 +188,7 @@ private fun VideoWindow(v: net.iegy.cassette.video.VideoPlayerActivity, icon: an
     ) {
         LaunchedEffect(Unit) { FilePick.owner = window; window.minimumSize = java.awt.Dimension(320, 200) }
         Providers(v) {
-            VideoScreen(v)
+            VideoContextMenu(v) { VideoScreen(v) }
             ToastHost()
         }
     }

@@ -61,7 +61,19 @@ object Strings {
         return t.replace("\\'", "'").replace("\\\"", "\"").replace("\\n", "\n").replace("\\t", "\t").replace("\\@", "@").replace("\\?", "?")
     }
 
-    fun byName(name: String): String = table(_lang.value)[name] ?: table("en")[name] ?: name
+    /** Windows wording where the phone text would be wrong (permissions, pull to refresh…). */
+    private val desktop = mapOf(
+        "ar" to mapOf(
+            "rack_empty" to "مفيش أغاني لسه. كاسيت بيدوّر في Music وVideos وDownloads — ضيف أي فولدر تاني من تبويب «ملفات» بزرار ⊕ المكتبة.",
+            "no_videos" to "مفيش فيديوهات لسه. كاسيت بيدوّر في Videos وDownloads — ضيف أي فولدر تاني من تبويب «ملفات» بزرار ⊕ المكتبة.",
+        ),
+        "en" to mapOf(
+            "rack_empty" to "No music yet. Cassette looks in Music, Videos and Downloads — add any other folder from the Files tab with the ⊕ library button.",
+            "no_videos" to "No videos yet. Cassette looks in Videos and Downloads — add any other folder from the Files tab with the ⊕ library button.",
+        ),
+    )
+
+    fun byName(name: String): String = desktop[_lang.value]?.get(name) ?: table(_lang.value)[name] ?: table("en")[name] ?: name
     fun get(id: Int): String = byName(R.stringNames.getOrElse(id) { "?" })
     fun get(id: Int, vararg args: Any?): String = runCatching { String.format(Locale.US, get(id), *args) }.getOrDefault(get(id))
 }
