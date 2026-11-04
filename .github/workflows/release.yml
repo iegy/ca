@@ -41,6 +41,7 @@ jobs:
             abi=$(basename "$f" | sed 's/app-\(.*\)-release.apk/\1/')
             cp "$f" "out/Cassette-$V-$abi.apk"
           done
+          cp "out/Cassette-$V-arm64-v8a.apk" out/Cassette.apk
           ls -la out
       - uses: actions/upload-artifact@v4
         with: { name: cassette-apks, path: out/*.apk }
@@ -110,6 +111,7 @@ jobs:
           echo "VERSION=$V" >> "$GITHUB_ENV"
           mkdir out
           cp desktop/build/compose/binaries/main/exe/*.exe "out/Cassette-$V-Windows-x64-Setup.exe"
+          cp "out/Cassette-$V-Windows-x64-Setup.exe" out/Cassette-Windows-Setup.exe
           (cd desktop/build/compose/binaries/main/app && 7z a -tzip "$GITHUB_WORKSPACE/out/Cassette-$V-Windows-x64-Portable.zip" Cassette >/dev/null)
           ls -la out
       - uses: actions/upload-artifact@v4

@@ -121,6 +121,8 @@ object MediaIndex {
                     if (++found % 300 == 0) onProgress(current())
                     if (audio && found % 20 == 0) Thread.sleep(2)
                 }
+            // Each folder shows up as soon as it is done (Music / Videos / Downloads come first).
+            onProgress(current())
         }
         entries.keys.retainAll(seen)
         save()
