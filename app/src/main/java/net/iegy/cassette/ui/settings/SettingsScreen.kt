@@ -188,7 +188,8 @@ fun SettingsScreen() {
 
         Section(stringResource(R.string.set_updates))
         Text("v${BuildConfig.VERSION_NAME}", color = P.text, fontFamily = RetroFonts.vcr, fontSize = 22.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (net.iegy.cassette.ui.common.Platform.store) Text(stringResource(R.string.store_updates), color = P.muted, fontFamily = RetroFonts.ui, fontSize = 14.sp)
+        else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Btn(stringResource(R.string.set_check_update)) {
                 updateState = "…"
                 scope.launch {
@@ -223,6 +224,7 @@ fun SettingsScreen() {
                     modifier = Modifier.clickable { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:info@iegy.net")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
             }
         }
+        net.iegy.cassette.ui.common.OtherPlatformCard()
         Spacer(Modifier.height(40.dp))
     }
 }

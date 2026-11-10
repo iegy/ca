@@ -294,4 +294,8 @@
     <string name="vault_pin_short">٤ أرقام على الأقل</string>
     <string name="vault_pin_mismatch">الرقمين مش زي بعض</string>
     <string name="vault_pin_wrong">رقم سري غلط</string>
+    <string name="store_updates">التحديثات بتوصل تلقائي من Microsoft Store.</string>
+    <string name="android_title">كاسيت على موبايلك</string>
+    <string name="android_body">امسح الكود بكاميرا الموبايل وحمّل كاسيت للأندرويد — نفس المشغّل، مجاني ومن غير إعلانات.</string>
+    <string name="android_open">افتح صفحة التحميل ↗</string>
 </resources>

@@ -25,6 +25,7 @@ dependencies {
     implementation("net.java.dev.jna:jna-platform:5.17.0")
     implementation("net.jthink:jaudiotagger:3.0.1")
     implementation("org.json:json:20240303")
+    implementation("com.google.zxing:core:3.5.3")
     implementation("su.litvak.chromecast:api-v2:0.11.3")
 }
 

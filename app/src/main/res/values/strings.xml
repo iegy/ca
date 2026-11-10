@@ -294,4 +294,8 @@
     <string name="vault_pin_short">At least 4 digits</string>
     <string name="vault_pin_mismatch">The two PINs differ</string>
     <string name="vault_pin_wrong">Wrong PIN</string>
+    <string name="store_updates">Updates arrive automatically from the Microsoft Store.</string>
+    <string name="android_title">Cassette on your phone</string>
+    <string name="android_body">Scan the code with your phone camera to get Cassette for Android — same player, free, no ads.</string>
+    <string name="android_open">Open the download page ↗</string>
 </resources>

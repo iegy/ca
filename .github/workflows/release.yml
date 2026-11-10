@@ -116,6 +116,45 @@ jobs:
           ls -la out
       - uses: actions/upload-artifact@v4
         with: { name: cassette-windows, path: out/* }
+      - name: Microsoft Store package (MSIX, signed by the Store)
+        shell: pwsh
+        run: |
+          $v = "$env:VERSION"
+          $d = "msix-layout"
+          Copy-Item -Recurse desktop/build/compose/binaries/main/app/Cassette $d
+          Copy-Item -Recurse desktop/msix/Assets "$d/Assets"
+          (Get-Content desktop/msix/AppxManifest.xml -Raw).Replace("__VERSION__", "$v.0") | Set-Content "$d/AppxManifest.xml" -Encoding utf8
+          $kits = "C:\Program Files (x86)\Windows Kits\10\bin"
+          $mk = Get-ChildItem $kits -Recurse -Filter makeappx.exe | Where-Object { $_.FullName -like "*\x64\*" } | Sort-Object FullName -Descending | Select-Object -First 1
+          New-Item -ItemType Directory -Force store | Out-Null
+          & $mk.FullName pack /d $d /p "store/Cassettemo_${v}.0_x64.msix" /o | Select-Object -Last 3
+          if ($LASTEXITCODE -ne 0) { throw "makeappx failed" }
+          Get-ChildItem store | Format-Table Name, Length
+      - name: Store package smoke test (install a test-signed copy, start it, read its log)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $v = "$env:VERSION"
+          $pub = "CN=1417913F-7ADA-4831-872E-CF14FA15F14D"
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $pub -KeyUsage DigitalSignature -FriendlyName "Cassette test" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $pw = ConvertTo-SecureString -String "test" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath test.pfx -Password $pw | Out-Null
+          Import-PfxCertificate -FilePath test.pfx -CertStoreLocation Cert:\LocalMachine\TrustedPeople -Password $pw | Out-Null
+          Copy-Item "store/Cassettemo_${v}.0_x64.msix" test.msix
+          $st = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Where-Object { $_.FullName -like "*\x64\*" } | Sort-Object FullName -Descending | Select-Object -First 1
+          & $st.FullName sign /fd SHA256 /f test.pfx /p test test.msix | Select-Object -Last 1
+          Add-AppxPackage -Path test.msix
+          $pkg = Get-AppxPackage -Name "iegy.netMOHAMMEDHUSSEIN.Cassettemo"
+          "Installed: $($pkg.PackageFullName)"
+          Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!Cassette"
+          Start-Sleep -Seconds 40
+          $p = Get-Process -Name Cassette -ErrorAction SilentlyContinue
+          "Running: $([bool]$p)  memory: $([int]($p.WorkingSet64 / 1MB)) MB"
+          Get-ChildItem "$env:LOCALAPPDATA\Packages\$($pkg.PackageFamilyName)", "$env:APPDATA\Cassette" -Recurse -Filter log.txt -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
+          $p | Stop-Process -Force -ErrorAction SilentlyContinue
+          Remove-AppxPackage $pkg.PackageFullName
+      - uses: actions/upload-artifact@v4
+        with: { name: cassette-store-msix, path: store/*, retention-days: 30 }
       - name: Publish to public repo iegy/mp
         env:
           GH_TOKEN: ${{ secrets.MP_TOKEN }}

@@ -112,7 +112,7 @@ fun main(argv: Array<String>) {
         val f = java.io.File(AppDirs.data, "log.txt")
         if (f.length() > 2_000_000) f.delete()
         val out = java.io.PrintStream(java.io.FileOutputStream(f, true), true, "UTF-8")
-        out.println("---- Cassette ${net.iegy.cassette.BuildConfig.VERSION_NAME} ${java.util.Date()} ${System.getProperty("os.name")} ${System.getProperty("os.version")}")
+        out.println("---- Cassette ${net.iegy.cassette.BuildConfig.VERSION_NAME} ${java.util.Date()} ${System.getProperty("os.name")} ${System.getProperty("os.version")} store=${net.iegy.cassette.ui.common.Platform.store}")
         System.setErr(out)
     }
     net.iegy.cassette.core.Crash.install()
@@ -271,7 +271,7 @@ private fun MainScreen(act: MainActivity) {
     var update by remember { mutableStateOf<Release?>(null) }
     LaunchedEffect(Unit) {
         act.loadLibrary()
-        if (System.currentTimeMillis() - Prefs.lastUpdateCheck > 20 * 3600_000L) {
+        if (!net.iegy.cassette.ui.common.Platform.store && System.currentTimeMillis() - Prefs.lastUpdateCheck > 20 * 3600_000L) {
             Prefs.lastUpdateCheck = System.currentTimeMillis()
             update = Updater.check()
         }
