@@ -1,0 +1,51 @@
+name: Store package smoke test
+
+# Installs the Store .msix from this repo's store-v<version> release (test-signed copy), starts it, prints its log.
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "Version, e.g. 1.5.6", required: true }
+
+permissions:
+  contents: write
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Install, start, read the log
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ inputs.version }}"
+          gh release download "store-v$v" -R $env:GITHUB_REPOSITORY -p "*.msix" -O test.msix
+          $pub = "CN=1417913F-7ADA-4831-872E-CF14FA15F14D"
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $pub -KeyUsage DigitalSignature -FriendlyName "Cassette test" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $pw = ConvertTo-SecureString -String "test" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath test.pfx -Password $pw | Out-Null
+          Import-PfxCertificate -FilePath test.pfx -CertStoreLocation Cert:\LocalMachine\TrustedPeople -Password $pw | Out-Null
+          $st = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Where-Object { $_.FullName -like "*\x64\*" } | Sort-Object FullName -Descending | Select-Object -First 1
+          & $st.FullName sign /fd SHA256 /f test.pfx /p test test.msix | Select-Object -Last 1
+          Add-AppxPackage -Path test.msix
+          $pkg = Get-AppxPackage -Name "iegy.netMOHAMMEDHUSSEIN.Cassettemo"
+          "Installed: $($pkg.PackageFullName)"
+          Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!Cassette"
+          Start-Sleep -Seconds 45
+          Get-Process -Name Cassette -ErrorAction SilentlyContinue | ForEach-Object { "Process $($_.Id): $([int]($_.WorkingSet64 / 1MB)) MB  $($_.MainWindowTitle)" }
+          Get-ChildItem "$env:LOCALAPPDATA\Packages\$($pkg.PackageFamilyName)", "$env:APPDATA\Cassette" -Recurse -Filter *.txt -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD\screen.png")
+          "Screen: $($b.Width)x$($b.Height)"
+          Get-Process -Name Cassette -ErrorAction SilentlyContinue | Stop-Process -Force
+          Remove-AppxPackage $pkg.PackageFullName
+      - name: Attach the screenshot to the release
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: if (Test-Path screen.png) { gh release upload "store-v${{ inputs.version }}" screen.png -R $env:GITHUB_REPOSITORY --clobber }
