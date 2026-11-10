@@ -131,8 +131,13 @@ jobs:
           (Get-Content desktop/msix/AppxManifest.xml -Raw).Replace("__VERSION__", "$v.0") | Set-Content "$d/AppxManifest.xml" -Encoding utf8
           $kits = "C:\Program Files (x86)\Windows Kits\10\bin"
           $mk = Get-ChildItem $kits -Recurse -Filter makeappx.exe | Where-Object { $_.FullName -like "*\x64\*" } | Sort-Object FullName -Descending | Select-Object -First 1
+          # Index the scaled / target-size icons so the Start menu and taskbar pick the sharp one.
+          $mp = Join-Path $mk.DirectoryName "makepri.exe"
+          & $mp createconfig /cf priconfig.xml /dq en-US /o | Out-Null
+          & $mp new /pr $d /cf priconfig.xml /mn "$d/AppxManifest.xml" /of "$d/resources.pri" /o | Select-Object -Last 5
+          if ($LASTEXITCODE -ne 0) { throw "makepri failed" }
           New-Item -ItemType Directory -Force store | Out-Null
-          & $mk.FullName pack /d $d /p "store/Cassettemo_${v}.0_x64.msix" /o | Select-Object -Last 3
+          & $mk.FullName pack /v /d $d /p "store/Cassettemo_${v}.0_x64.msix" /o | Select-String -Pattern "error|warning|valid" | Select-Object -First 40
           if ($LASTEXITCODE -ne 0) { throw "makeappx failed" }
           Get-ChildItem store | Format-Table Name, Length
       - name: Store package smoke test (install a test-signed copy, start it, read its log)
