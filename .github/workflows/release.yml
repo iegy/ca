@@ -7,6 +7,9 @@ on:
     paths: ["app/build.gradle.kts", "CHANGELOG.md", "desktop/build.gradle.kts"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -44,6 +47,7 @@ jobs:
           cp "out/Cassette-$V-arm64-v8a.apk" out/Cassette.apk
           ls -la out
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with: { name: cassette-apks, path: out/*.apk }
       - name: Publish to public repo iegy/mp
         env:
@@ -115,6 +119,7 @@ jobs:
           (cd desktop/build/compose/binaries/main/app && 7z a -tzip "$GITHUB_WORKSPACE/out/Cassette-$V-Windows-x64-Portable.zip" Cassette >/dev/null)
           ls -la out
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with: { name: cassette-windows, path: out/* }
       - name: Microsoft Store package (MSIX, signed by the Store)
         shell: pwsh
@@ -154,7 +159,16 @@ jobs:
           $p | Stop-Process -Force -ErrorAction SilentlyContinue
           Remove-AppxPackage $pkg.PackageFullName
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with: { name: cassette-store-msix, path: store/*, retention-days: 30 }
+      - name: Keep the Store package in this private repo's releases (not public)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="store-v$VERSION"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Microsoft Store package $VERSION" --notes "Upload this .msix in Partner Center (Cassettemo → Packages). The Store signs it." --prerelease
+          gh release upload "$TAG" store/*.msix --clobber
       - name: Publish to public repo iegy/mp
         env:
           GH_TOKEN: ${{ secrets.MP_TOKEN }}
