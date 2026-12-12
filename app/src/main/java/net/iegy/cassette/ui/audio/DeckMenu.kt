@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
+import kotlinx.coroutines.launch
 import net.iegy.cassette.R
 import net.iegy.cassette.core.Prefs
 import net.iegy.cassette.playback.AudioFx
@@ -350,7 +351,65 @@ private fun LyricsPanel(sk: DeckSkin) {
         }
         Text(stringResource(R.string.lyrics_source, l.source), color = P.faint, fontSize = 11.sp)
     }
+    LyricsFix(sk, st.title, st.artist, st.durationMs, hasLyrics = l != null, online = online)
     ToggleRow(stringResource(R.string.lyrics_online), online) { online = it; Prefs.onlineLyrics = it }
+}
+
+/** «Other lyrics…» (pick the right ones from lrclib) and «Wrong lyrics» (hide them for this song). */
+@Composable
+private fun LyricsFix(sk: DeckSkin, title: String, artist: String, durationMs: Long, hasLyrics: Boolean, online: Boolean) {
+    if (title.isBlank()) return
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var picking by remember { mutableStateOf(false) }
+    var results by remember(title, artist) { mutableStateOf<List<net.iegy.cassette.core.LyricsRepo.Candidate>?>(null) }
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (online) Text(
+            "↻ " + stringResource(R.string.lyrics_other), color = P.onAccent, fontFamily = RetroFonts.ui, fontSize = 13.sp,
+            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(sk.accent).clickable {
+                picking = true; results = null
+                scope.launch { results = net.iegy.cassette.core.LyricsRepo.alternatives(title, artist, durationMs) }
+            }.padding(horizontal = 10.dp, vertical = 5.dp),
+        )
+        if (hasLyrics) Text(
+            "✕ " + stringResource(R.string.lyrics_wrong), color = P.text, fontFamily = RetroFonts.ui, fontSize = 13.sp,
+            modifier = Modifier.clip(RoundedCornerShape(6.dp)).border(1.dp, P.line, RoundedCornerShape(6.dp)).clickable {
+                scope.launch { net.iegy.cassette.core.LyricsRepo.choose(ctx, title, artist, null) }
+            }.padding(horizontal = 10.dp, vertical = 5.dp),
+        )
+    }
+    if (picking) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = {},
+            dismissButton = { androidx.compose.material3.TextButton({ picking = false }) { Text(stringResource(R.string.cancel)) } },
+            title = { Text(stringResource(R.string.lyrics_pick)) },
+            text = {
+                val r = results
+                when {
+                    r == null -> Text(stringResource(R.string.lyrics_searching), color = P.faint)
+                    r.isEmpty() -> Text(stringResource(R.string.lyrics_no_other), color = P.faint)
+                    else -> LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                        itemsIndexed(r) { _, c ->
+                            val len = if (c.durationMs > 0) String.format(java.util.Locale.US, " · %d:%02d", c.durationMs / 60000, c.durationMs / 1000 % 60) else ""
+                            val first = c.text.orEmpty().lineSequence().map { it.replace(Regex("""\[[^\]]*]"""), "").trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+                            Column(Modifier.fillMaxWidth().clickable {
+                                picking = false
+                                scope.launch { net.iegy.cassette.core.LyricsRepo.choose(ctx, title, artist, c) }
+                            }.padding(vertical = 8.dp)) {
+                                Text(c.track + " — " + c.artist, color = P.text, fontFamily = RetroFonts.ui, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    (if (c.album.isNotBlank()) c.album else "") + len + (if (c.synced != null) " · " + stringResource(R.string.lyrics_synced) else ""),
+                                    color = P.faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                                if (first.isNotEmpty()) Text("“$first”", color = P.faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            },
+        )
+    }
 }
 
 @OptIn(UnstableApi::class)

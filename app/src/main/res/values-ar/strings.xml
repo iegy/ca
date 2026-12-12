@@ -298,4 +298,15 @@
     <string name="android_title">كاسيت على موبايلك</string>
     <string name="android_body">امسح الكود بكاميرا الموبايل وحمّل كاسيت للأندرويد — نفس المشغّل، مجاني ومن غير إعلانات.</string>
     <string name="android_open">افتح صفحة التحميل ↗</string>
+    <string name="lyrics_other">كلمات تانية…</string>
+    <string name="lyrics_wrong">الكلمات دي غلط</string>
+    <string name="lyrics_pick">اختار الكلمات الصح</string>
+    <string name="lyrics_searching">بدوّر في lrclib…</string>
+    <string name="lyrics_no_other">مفيش كلمات تانية للأغنية دي على lrclib.</string>
+    <string name="lyrics_synced">متزامنة</string>
+    <string name="rate_title">عاجبك كاسيت؟</string>
+    <string name="rate_body">تقييم سريع على متجر مايكروسوفت بيساعد ناس تانية تلاقي كاسيت. مش هياخد غير ثواني.</string>
+    <string name="rate_yes">قيّم كاسيت</string>
+    <string name="rate_never">لأ شكراً</string>
+    <string name="notes_lang">ar</string>
 </resources>

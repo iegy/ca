@@ -133,7 +133,7 @@ object MediaKeys {
                 val msg = com.sun.jna.platform.win32.WinUser.MSG()
                 var registered = false
                 while (true) {
-                    val want = PlayerConnection.state.value.hasTape || VideoWindows.current.value != null
+                    val want = !SystemMedia.active && (PlayerConnection.state.value.hasTape || VideoWindows.current.value != null)
                     if (want != registered) {
                         if (want) keys.forEach { (id, vk) -> u.RegisterHotKey(null, id, 0x4000 /* MOD_NOREPEAT */, vk) }
                         else keys.keys.forEach { u.UnregisterHotKey(null, it) }

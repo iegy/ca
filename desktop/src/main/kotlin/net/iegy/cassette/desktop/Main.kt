@@ -76,6 +76,7 @@ import net.iegy.cassette.ui.settings.SettingsScreen
 import net.iegy.cassette.ui.video.VhsLibrary
 import net.iegy.cassette.update.Release
 import net.iegy.cassette.update.Updater
+import net.iegy.cassette.update.notesFor
 import net.iegy.cassette.video.VideoScreen
 
 /**
@@ -123,6 +124,8 @@ fun main(argv: Array<String>) {
     Clicker.init()
     PlayerConnection.connect(App)
     MediaKeys.start()
+    SystemMedia.start()
+    RateApp.countLaunch()
     Runtime.getRuntime().addShutdownHook(Thread { android.content.JsonPrefs.flushAll() })
     SingleInstance.listen { files -> OpenFiles.open(files) }
     if (args.isNotEmpty()) OpenFiles.open(args.toList())
@@ -156,11 +159,12 @@ private fun CassetteApp(app: ApplicationScope) {
         visible = visible, state = state, title = "Cassette", icon = icon,
         onKeyEvent = { mainKeys(it) },
     ) {
-        LaunchedEffect(Unit) { FilePick.owner = window; window.minimumSize = java.awt.Dimension(760, 560) }
+        LaunchedEffect(Unit) { FilePick.owner = window; MainWindow.frame = window; window.minimumSize = java.awt.Dimension(760, 560) }
         LaunchedEffect(front) { if (front > 0) { window.toFront(); window.requestFocus() } }
         Providers(act) {
             MainScreen(act)
             net.iegy.cassette.ui.vault.PinDialog()
+            RatePrompt()
             ToastHost()
         }
     }
@@ -311,7 +315,7 @@ private fun MainScreen(act: MainActivity) {
         AlertDialog(
             onDismissRequest = { update = null },
             title = { Text(stringResource(R.string.update_available, r.version)) },
-            text = { Text(r.notes.take(600)) },
+            text = { Text(r.notesFor(stringResource(R.string.notes_lang)).take(600)) },
             confirmButton = { TextButton(onClick = { update = null; scope.launch { Updater.download(act, r) {}?.let { Updater.install(act, it) } } }) { Text(stringResource(R.string.update_install)) } },
             dismissButton = { TextButton(onClick = { update = null }) { Text(stringResource(R.string.later)) } },
         )

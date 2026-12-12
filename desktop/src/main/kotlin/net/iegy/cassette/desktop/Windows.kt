@@ -30,5 +30,7 @@ object VideoWindows {
 object MainWindow {
     val tab = mutableIntStateOf(Prefs.lastTab.coerceIn(0, 4))
     val bringToFront = MutableStateFlow(0)
+    /** The main window itself (the Store rating dialog sits on it). */
+    @Volatile var frame: java.awt.Frame? = null
     fun showDeck() { tab.intValue = 0; Prefs.lastTab = 0 }
 }

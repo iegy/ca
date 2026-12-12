@@ -92,6 +92,11 @@ object Prefs {
     fun setSpeedFor(key: String, v: Float) = put { putFloat("spd_" + key.hashCode(), v) }
     var lastTab: Int get() = i("tab", 0); set(v) = put { putInt("tab", v) }
     var lastUpdateCheck: Long get() = sp.getLong("upd_check", 0); set(v) = put { putLong("upd_check", v) }
+    // Store rating prompt (Windows Store build only): 0 = may ask, 1 = rated or "no thanks".
+    var rateState: Int get() = i("rate_state", 0); set(v) = put { putInt("rate_state", v) }
+    var rateLaunches: Int get() = i("rate_launches", 0); set(v) = put { putInt("rate_launches", v) }
+    var rateFirstSeen: Long get() = sp.getLong("rate_first", 0); set(v) = put { putLong("rate_first", v) }
+    var rateNotBefore: Long get() = sp.getLong("rate_later", 0); set(v) = put { putLong("rate_later", v) }
 
     fun resumePos(key: String): Long = sp.getLong("pos_" + key.hashCode(), 0L)
     fun saveResume(key: String, pos: Long, dur: Long) = put {

@@ -16,6 +16,19 @@ import java.net.URL
 
 data class Release(val version: String, val notes: String, val apkUrl: String, val size: Long)
 
+/**
+ * The release notes in the app's language. An entry may carry an English part under «### English»:
+ * Arabic shows the entry without it, English shows only it. Entries without one show as they are.
+ */
+fun Release.notesFor(lang: String): String = notes.split(Regex("(?m)^(?=## )")).joinToString("") { entry ->
+    val i = entry.indexOf("### English")
+    if (i < 0) entry
+    else {
+        val head = entry.substringBefore('\n') + "\n\n"
+        if (lang == "en") head + entry.substring(i + "### English".length).trimStart() else entry.substring(0, i)
+    }
+}.trim()
+
 /** Checks the public release repo (iegy/mp) and installs the APK for this device's CPU. */
 object Updater {
     private const val API = "https://api.github.com/repos/iegy/mp/releases/latest"

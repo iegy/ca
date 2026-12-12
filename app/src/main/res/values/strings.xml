@@ -298,4 +298,15 @@
     <string name="android_title">Cassette on your phone</string>
     <string name="android_body">Scan the code with your phone camera to get Cassette for Android — same player, free, no ads.</string>
     <string name="android_open">Open the download page ↗</string>
+    <string name="lyrics_other">Other lyrics…</string>
+    <string name="lyrics_wrong">Wrong lyrics</string>
+    <string name="lyrics_pick">Choose the right lyrics</string>
+    <string name="lyrics_searching">Searching lrclib…</string>
+    <string name="lyrics_no_other">lrclib has no other lyrics for this song.</string>
+    <string name="lyrics_synced">synced</string>
+    <string name="rate_title">Enjoying Cassette?</string>
+    <string name="rate_body">A quick rating on the Microsoft Store helps other people find Cassette. It takes a few seconds.</string>
+    <string name="rate_yes">Rate Cassette</string>
+    <string name="rate_never">No thanks</string>
+    <string name="notes_lang">en</string>
 </resources>

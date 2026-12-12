@@ -74,6 +74,7 @@ import net.iegy.cassette.ui.settings.SettingsScreen
 import net.iegy.cassette.ui.video.VhsLibrary
 import net.iegy.cassette.update.Release
 import net.iegy.cassette.update.Updater
+import net.iegy.cassette.update.notesFor
 
 @OptIn(UnstableApi::class)
 class MainActivity : AppCompatActivity() {
@@ -183,7 +184,7 @@ private fun MainScreen() {
         AlertDialog(
             onDismissRequest = { update = null },
             title = { Text(stringResource(R.string.update_available, r.version)) },
-            text = { Text(r.notes.take(600)) },
+            text = { Text(r.notesFor(stringResource(R.string.notes_lang)).take(600)) },
             confirmButton = {
                 TextButton(onClick = {
                     update = null

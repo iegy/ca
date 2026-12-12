@@ -106,6 +106,16 @@ jobs:
           /c/msys64/usr/bin/bash -lc "pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-vulkan-loader" >/dev/null
           cp /c/msys64/ucrt64/bin/vulkan-1.dll desktop/resources/windows/mpv/
           ls -la desktop/resources/windows/mpv
+      - name: Build CassetteMedia.exe (Windows media card + Store rating helper)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $bat = Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"
+          New-Item -ItemType Directory -Force desktop/resources/windows/media | Out-Null
+          cmd /c "`"$bat`" >nul && cd desktop\native && rc /nologo /fo CassetteMedia.res CassetteMedia.rc && cl /nologo /std:c++17 /EHsc /O2 /MT /utf-8 CassetteMedia.cpp CassetteMedia.res /Fe:..\resources\windows\media\CassetteMedia.exe /link windowsapp.lib user32.lib /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup"
+          if ($LASTEXITCODE -ne 0) { throw "CassetteMedia build failed" }
+          Get-ChildItem desktop/resources/windows/media | Format-Table Name, Length
       - name: Build installer and portable app
         run: ./gradlew :desktop:packageExe :desktop:createDistributable --no-daemon
       - name: Rename
@@ -160,6 +170,7 @@ jobs:
           Start-Sleep -Seconds 40
           $p = Get-Process -Name Cassette -ErrorAction SilentlyContinue
           "Running: $([bool]$p)  memory: $([int]($p.WorkingSet64 / 1MB)) MB"
+          "Media helper running: $([bool](Get-Process -Name CassetteMedia -ErrorAction SilentlyContinue))"
           Get-ChildItem "$env:LOCALAPPDATA\Packages\$($pkg.PackageFamilyName)", "$env:APPDATA\Cassette" -Recurse -Filter log.txt -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
           $p | Stop-Process -Force -ErrorAction SilentlyContinue
           Remove-AppxPackage $pkg.PackageFullName
