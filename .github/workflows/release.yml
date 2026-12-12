@@ -113,7 +113,7 @@ jobs:
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           $bat = Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"
           New-Item -ItemType Directory -Force desktop/resources/windows/media | Out-Null
-          cmd /c "`"$bat`" >nul && cd desktop\native && rc /nologo /fo CassetteMedia.res CassetteMedia.rc && cl /nologo /std:c++17 /EHsc /O2 /MT /utf-8 CassetteMedia.cpp CassetteMedia.res /Fe:..\resources\windows\media\CassetteMedia.exe /link windowsapp.lib user32.lib /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup"
+          cmd /c "`"$bat`" >nul && cd desktop\native && rc /nologo /fo CassetteMedia.res CassetteMedia.rc && cl /nologo /std:c++20 /EHsc /O2 /MT /utf-8 CassetteMedia.cpp CassetteMedia.res /Fe:..\resources\windows\media\CassetteMedia.exe /link windowsapp.lib user32.lib /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup"
           if ($LASTEXITCODE -ne 0) { throw "CassetteMedia build failed" }
           Get-ChildItem desktop/resources/windows/media | Format-Table Name, Length
       - name: Build installer and portable app

@@ -10,7 +10,7 @@
 //   out: ready | play | pause | stop | next | previous | rated <ok|cancel|error>
 //
 // Built in CI with MSVC and C++/WinRT (from the Windows SDK):
-//   cl /nologo /std:c++17 /EHsc /O2 /MT CassetteMedia.cpp CassetteMedia.res /link windowsapp.lib user32.lib /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup
+//   cl /nologo /std:c++20 /EHsc /O2 /MT CassetteMedia.cpp CassetteMedia.res /link windowsapp.lib user32.lib /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup
 
 #include <unknwn.h>
 #include <windows.h>
