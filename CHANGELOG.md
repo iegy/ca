@@ -1,3 +1,19 @@
+## Cassette 1.5.7
+
+- **صوت الأزرار على الويندوز والمتجر:** مبقاش بيهنّج ولا بيسكت فجأة، حتى بعد ما تغيّر السماعة أو الجهاز يصحى من السليب
+- **كلمات الأغاني:** كاسيت بقى بيتأكد إن الكلمات للأغنية دي فعلًا (الاسم والفنان والمدة واللغة)، فمبقاش يجيب كلمات أغنية تانية أو ترجمة بلغة غلط. ولو الكلمات مش مظبوطة: من قائمة المشغّل ← الكلمات، «كلمات تانية…» تختار منها، أو «الكلمات دي غلط» تخفيها
+- **أزرار الميديا في الويندوز:** كاسيت بقى بيظهر في كارت الميديا جنب الصوت وعلى شاشة القفل، باسم الأغنية والفنان والصورة، وأزرار الكيبورد والسماعات البلوتوث بتشغّله وتوقّفه وتقلّب الأغاني
+- **قيّم كاسيت على المتجر:** نسخة المتجر بتسألك مرة واحدة بس بعد ما تستخدم البرنامج كام يوم، ولو قلت «لأ شكراً» مش هتسأل تاني
+- ملاحظات التحديث بقت بتظهر بلغة البرنامج (عربي أو إنجليزي)
+
+### English
+
+- **Button sounds on Windows and the Store version:** no more stutter or sudden silence, even after you switch headphones or wake the PC from sleep
+- **Lyrics:** Cassette now checks that the lyrics really belong to the song (title, artist, length and language), so it no longer shows another song's lyrics or a translation. If they're still wrong: player menu → Lyrics → «Other lyrics…» to pick the right ones, or «Wrong lyrics» to hide them
+- **Windows media controls:** Cassette shows in the media card next to the volume and on the lock screen, with the song, artist and cover, and keyboard and Bluetooth headset buttons play, pause and skip
+- **Rate Cassette on the Store:** the Store version asks once, only after you've used Cassette for a few days; «No thanks» means it never asks again
+- Update notes now show in the app's language (Arabic or English)
+
 ## Cassette 1.5.6
 
 - **كاسيت على Microsoft Store:** نسخة الويندوز بقت جاهزة للمتجر، وتحديثاتها بتوصل من المتجر لوحده
