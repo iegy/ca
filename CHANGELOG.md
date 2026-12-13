@@ -1,3 +1,11 @@
+## Cassette 1.5.8
+
+- **مدة الفيديوهات وصورها على الويندوز:** كاسيت كان بيعرض 00:00 لكل الفيديوهات وصورها سودا. دلوقتي بيقرا المدة والصورة صح، والفيديوهات اللي كانت متسجلة 00:00 بتتقري تاني لوحدها من غير ما تعمل حاجة
+
+### English
+
+- **Video lengths and thumbnails on Windows:** Cassette showed 00:00 for every video and black thumbnails. It now reads both correctly, and videos saved as 00:00 are read again on their own
+
 ## Cassette 1.5.7
 
 - **صوت الأزرار على الويندوز والمتجر:** مبقاش بيهنّج ولا بيسكت فجأة، حتى بعد ما تغيّر السماعة أو الجهاز يصحى من السليب
