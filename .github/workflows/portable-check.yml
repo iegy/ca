@@ -1,0 +1,54 @@
+name: Portable check
+
+on:
+  push:
+    branches: [claude/portable-check]
+
+jobs:
+  portable:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Portable 1.5.7 on a clean PC, then with a stale instance file
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Continue"
+          gh release download v1.5.7 -R iegy/mp -p "Cassette-1.5.7-Windows-x64-Portable.zip" -O p.zip
+          $dir = Join-Path $env:USERPROFILE "Downloads\كاسيت تجربة"
+          Expand-Archive p.zip -DestinationPath $dir -Force
+          $exe = Join-Path $dir "Cassette\Cassette.exe"
+          "Exe exists: $(Test-Path $exe)"
+          function Show($label) {
+            "===== $label"
+            Get-Process -Name Cassette, CassetteMedia -ErrorAction SilentlyContinue | ForEach-Object { "Process $($_.ProcessName) $($_.Id): $([int]($_.WorkingSet64 / 1MB)) MB  title='$($_.MainWindowTitle)'" }
+            Get-ChildItem "$env:APPDATA\Cassette" -Recurse -Include *.txt, *.port -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.FullName)"; Get-Content $_.FullName -Tail 30 }
+          }
+          # 1) clean start from a folder with an Arabic name
+          Start-Process $exe
+          Start-Sleep -Seconds 45
+          Show "clean start"
+          # 2) second launch while the first is running
+          Start-Process $exe
+          Start-Sleep -Seconds 10
+          Show "second launch while running"
+          Get-Process -Name Cassette, CassetteMedia -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          # 3) the instance file left over, pointing at a port where some other program answers and hangs up
+          $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0); $l.Start()
+          $port = $l.LocalEndpoint.Port
+          Set-Content "$env:APPDATA\Cassette\data\instance.port" "${port}:deadbeef" -NoNewline
+          $job = Start-ThreadJob -ArgumentList $l -ScriptBlock { param($l) for ($i = 0; $i -lt 5; $i++) { $c = $l.AcceptTcpClient(); Start-Sleep -Milliseconds 200; $c.Close() } }
+          Start-Process $exe
+          Start-Sleep -Seconds 40
+          Show "stale instance file, other program on that port"
+          Get-Process -Name Cassette, CassetteMedia -ErrorAction SilentlyContinue | Stop-Process -Force
+          $l.Stop()
+          Start-Sleep -Seconds 2
+          # 4) the instance file left over, port closed
+          Set-Content "$env:APPDATA\Cassette\data\instance.port" "${port}:deadbeef" -NoNewline
+          Start-Process $exe
+          Start-Sleep -Seconds 40
+          Show "stale instance file, nothing on that port"
+          Get-Process -Name Cassette, CassetteMedia -ErrorAction SilentlyContinue | Stop-Process -Force
