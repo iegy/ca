@@ -24,6 +24,8 @@ object MediaIndex {
         val path: String, val size: Long, val mtime: Long, val video: Boolean,
         var title: String, var artist: String = "—", var album: String = "—", var albumArtist: String = "",
         var track: Int = 0, var durationMs: Long = 0, var width: Int = 0, var height: Int = 0, var detailed: Boolean = false,
+        /** Version of the engine probe that read this entry (2 = fixed reader from 1.5.8). */
+        var probed: Int = 0,
     )
     private val entries = ConcurrentHashMap<String, Entry>()
     @Volatile private var loaded = false
@@ -40,8 +42,10 @@ object MediaIndex {
                 val e = Entry(
                     o.getString("p"), o.getLong("s"), o.getLong("m"), o.getBoolean("v"), o.optString("t"),
                     o.optString("ar", "—"), o.optString("al", "—"), o.optString("aa"), o.optInt("n"), o.optLong("d"),
-                    o.optInt("w"), o.optInt("h"), o.optBoolean("x"),
+                    o.optInt("w"), o.optInt("h"), o.optBoolean("x"), o.optInt("pv"),
                 )
+                // Up to 1.5.7 the reader failed on every video and still marked it done: read those again once.
+                if (e.video && e.detailed && e.durationMs == 0L && e.probed < 2) e.detailed = false
                 entries[e.path] = e
             }
         }
@@ -52,7 +56,7 @@ object MediaIndex {
         entries.values.forEach { e ->
             a.put(JSONObject().put("p", e.path).put("s", e.size).put("m", e.mtime).put("v", e.video).put("t", e.title)
                 .put("ar", e.artist).put("al", e.album).put("aa", e.albumArtist).put("n", e.track).put("d", e.durationMs)
-                .put("w", e.width).put("h", e.height).put("x", e.detailed))
+                .put("w", e.width).put("h", e.height).put("x", e.detailed).put("pv", e.probed))
         }
         runCatching { val tmp = File(file.path + ".tmp"); tmp.writeText(a.toString()); tmp.copyTo(file, true); tmp.delete() }
     }
@@ -154,10 +158,11 @@ object MediaIndex {
         if (detailsJob?.isActive == true) return
         detailsJob = scope.launch {
             var n = 0
-            entries.values.filter { !it.detailed }.forEach { e ->
+            // Videos first: they have no other source for their length, and they're what the grid shows.
+            entries.values.filter { !it.detailed }.sortedBy { !it.video }.forEach { e ->
                 val info = net.iegy.cassette.desktop.engine.Probe.info(File(e.path))
                 if (info != null) { e.durationMs = info.durationMs; e.width = info.width; e.height = info.height }
-                e.detailed = true
+                e.detailed = true; e.probed = 2
                 if (++n % 40 == 0) { save(); onBatch() }
                 kotlinx.coroutines.delay(40)
             }

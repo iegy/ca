@@ -21,26 +21,37 @@ object Probe {
     private var probe: Mpv? = null
     private val infoLock = Any()
 
-    private fun probe(): Mpv? = probe ?: runCatching { Mpv(mapOf("vo" to "null", "ao" to "null", "pause" to "yes", "vid" to "no", "aid" to "no", "sid" to "no")) }.getOrNull().also { probe = it }
+    private fun probe(): Mpv? = probe ?: runCatching { Mpv(mapOf("vo" to "null", "ao" to "null", "pause" to "yes", "sid" to "no", "hwdec" to "no")) }.getOrNull().also { probe = it }
 
-    /** Waits for FILE_LOADED (or failure) after a loadfile. */
+    /**
+     * Waits for FILE_LOADED (or failure) after a loadfile. An END_FILE that comes before this
+     * load's START_FILE belongs to the previous file (stop / replace), so it doesn't count.
+     */
     internal fun awaitLoad(m: Mpv, timeoutMs: Long): Boolean {
         val until = System.currentTimeMillis() + timeoutMs
+        var started = false
         while (System.currentTimeMillis() < until) {
             when (m.waitEvent(0.2)) {
+                MpvLib.EVENT_START_FILE -> started = true
                 MpvLib.EVENT_FILE_LOADED -> return true
-                MpvLib.EVENT_END_FILE, MpvLib.EVENT_SHUTDOWN -> return false
+                MpvLib.EVENT_END_FILE -> if (started) return false
+                MpvLib.EVENT_SHUTDOWN -> return false
             }
         }
         return false
     }
+
+    private var failures = 0
 
     fun info(f: File): MediaInfo? = synchronized(infoLock) { infoNow(f) }
 
     private fun infoNow(f: File): MediaInfo? {
         val m = probe() ?: return null
         m.command("loadfile", f.path, "replace")
-        if (!awaitLoad(m, 4000)) { m.command("stop"); return null }
+        if (!awaitLoad(m, 4000)) {
+            if (failures++ < 20) System.err.println("probe: could not read ${f.path}")
+            m.command("stop"); return null
+        }
         val d = ((m.double("duration") ?: 0.0) * 1000).toLong()
         var w = 0; var h = 0
         val n = m.get("track-list/count")?.toIntOrNull() ?: 0
